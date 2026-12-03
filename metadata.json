@@ -1,0 +1,6 @@
+{
+  "name": "VSR Dairy Farms",
+  "description": "Fresh buffalo milk, paneer, pure ghee, and curd delivered around Sai Baba Temple, Kavali. Since 1980.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

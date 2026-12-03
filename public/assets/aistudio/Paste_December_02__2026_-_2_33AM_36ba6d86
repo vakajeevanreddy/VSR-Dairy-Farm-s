@@ -1,0 +1,1078 @@
+# PROJECT: VSR DAIRY FARMS — PREMIUM 3D DAIRY E-COMMERCE WEBSITE
+
+## 1. PROJECT OBJECTIVE
+
+Build a complete, production-ready, visually stunning, 3D animated dairy farm e-commerce website for **VSR Dairy Farms**.
+
+Brand tagline: "From Our Farm to Your Home"
+
+Business background:
+- Brand: VSR Dairy Farms
+- Business heritage: Since 1980
+- Primary business: Buffalo milk and dairy products
+- Products sold: Fresh Buffalo Milk, Paneer, Pure Ghee, and Fresh Curd
+- Primary market: India
+- Currency: Indian Rupees (INR)
+- Target customers: Families, households, restaurants, retailers, and health-conscious consumers
+
+The website must combine immersive 3D animation, realistic dairy farm visuals, premium branding, responsive design, and a fully functional online shopping experience.
+
+Do not build a static landing page or a frontend-only demo. Implement the complete application, including frontend, backend, database, payments, orders, inventory, customer authentication, delivery tracking, Google Analytics ecommerce tracking, and an administrative dashboard.
+
+All buttons, forms, navigation elements, and shopping features must work.
+
+## 2. TECHNOLOGY STACK
+
+Use the following stack:
+
+Frontend:
+- Next.js with React and TypeScript
+- Tailwind CSS
+- Framer Motion for animations
+- Three.js and React Three Fiber for interactive 3D scenes
+- Drei for useful 3D components
+- Lucide React for icons
+
+Backend:
+- Node.js
+- Next.js server-side API routes or a separate Express API
+- TypeScript
+- REST API architecture
+
+Database:
+- MySQL
+- Prisma ORM
+- Proper database migrations
+- Indexed database columns for frequently queried records
+
+Authentication:
+- Secure customer registration and login
+- OTP verification using a suitable SMS provider
+- Secure session management
+- Role-based access control for administrators
+
+Payments:
+- Razorpay integration for Indian payments
+- UPI, debit cards, credit cards, net banking, and other payment methods supported by the configured Razorpay account
+- Server-side payment verification
+- Signed webhook verification
+- Refund and failed-payment handling
+
+Deployment:
+- Frontend: Vercel or another suitable production hosting provider
+- Database: Managed MySQL hosting
+- Image storage: Cloudinary or compatible object storage
+- Secrets: Environment variables and deployment-platform secret management
+
+Use stable, mutually compatible package versions. Do not introduce unnecessary dependencies.
+
+## 3. BRAND IDENTITY AND LOGO
+
+Create a professional dairy farm brand identity.
+
+Logo concept:
+- A premium buffalo silhouette
+- A green pasture or rolling hills
+- A milk droplet
+- A subtle sun or farm horizon
+- The text "VSR DAIRY FARMS"
+- The tagline "From Our Farm to Your Home"
+
+Logo requirements:
+- Create an original, clean vector-style logo.
+- Use SVG for the primary logo when possible.
+- Create a horizontal header logo and a compact icon version.
+- Make the logo readable on desktop, mobile, and dark backgrounds.
+- Include a favicon.
+- Do not use another company's logo.
+- Keep all branding assets replaceable without modifying application code.
+
+Visual identity:
+- Primary green: #174D32
+- Fresh green: #76A94B
+- Cream: #FFF9ED
+- Warm white: #FFFFFF
+- Gold accent: #D6A94B
+- Dark text: #242B25
+
+Use elegant typography, generous spacing, rounded product cards, subtle shadows, premium packaging mockups, and consistent visual hierarchy.
+
+Avoid an excessively cartoonish design.
+
+## 4. 3D ANIMATED HERO EXPERIENCE
+
+The homepage must immediately communicate the experience of a premium buffalo dairy farm.
+
+Create a cinematic opening section featuring:
+
+1. A realistic green dairy farm environment.
+2. A 3D buffalo standing in a grassy pasture.
+3. Rolling green hills and distant trees.
+4. A traditional dairy barn.
+5. Morning sunlight, atmospheric lighting, and soft shadows.
+6. Subtle grass movement and environmental animation.
+7. Floating dust particles or gentle sunlight effects.
+8. A product showcase featuring milk, paneer, ghee, and curd.
+9. Smooth camera transitions between the farm and dairy products.
+
+Hero text:
+
+"Freshness Born on Our Farm"
+
+Supporting text:
+
+"Discover buffalo dairy products crafted with care and delivered fresh to your doorstep."
+
+Primary CTA: "Shop Our Products"
+
+Secondary CTA: "Explore Our Farm"
+
+The primary button must navigate to the product catalogue. The secondary button must navigate to the farm story section.
+
+3D interaction requirements:
+- Smooth entrance animations.
+- Subtle camera movement.
+- Mouse-responsive parallax on desktop.
+- Touch-friendly interaction on mobile.
+- Smooth scrolling between sections.
+- Loading indicators for large 3D assets.
+- Graceful fallback when WebGL is unavailable.
+- Reduced-motion support.
+- Lazy loading for below-the-fold scenes.
+- Static or lightweight alternatives for lower-powered devices.
+
+Performance is more important than excessive visual effects.
+
+Do not make the entire website depend on one large 3D scene.
+
+## 5. IMAGE GENERATION AND ASSET MANAGEMENT
+
+I currently do not have product or farm images.
+
+Build the website so it can launch with replaceable placeholder assets and generated visuals.
+
+Required visuals:
+- Buffalo dairy farm landscape.
+- Healthy buffalo in a clean pasture.
+- Dairy barn exterior.
+- Milk bottle with premium packaging.
+- Paneer cubes in a clean food-photography setup.
+- Golden ghee in a glass jar.
+- Fresh curd in a traditional or modern container.
+- Dairy farm workers handling products hygienically.
+- Farm-to-home delivery packaging.
+
+Use AI-generated or properly licensed images.
+
+For the interactive 3D buffalo, use a properly licensed GLB or GLTF model. Do not assume a generated 2D image can function as a 3D model.
+
+Provide a central asset configuration so images and 3D models can be replaced easily.
+
+If a real asset is unavailable, display an attractive placeholder instead of a broken image.
+
+Never fabricate certifications, laboratory reports, animal welfare claims, or product quality credentials.
+
+## 6. HOMEPAGE STRUCTURE
+
+Build the homepage in the following order.
+
+### Section A: Announcement Bar
+Display:
+"Fresh Dairy Products | Order Online | Delivered to Your Door"
+
+Make the message editable from the administration dashboard.
+
+### Section B: Navigation Bar
+Include:
+- Brand logo.
+- Home.
+- Our Farm.
+- Shop.
+- Our Products.
+- About Us.
+- Contact.
+- Search.
+- Customer account.
+- Shopping cart with live item count.
+
+Requirements:
+- Sticky navigation.
+- Transparent navigation over the hero when appropriate.
+- Solid background after scrolling.
+- Responsive mobile navigation.
+- Working links.
+- Visible cart count updates.
+
+### Section C: Animated Hero
+Display the 3D buffalo farm experience described above.
+
+### Section D: Shop by Category
+Show four prominent product cards:
+
+1. Buffalo Milk
+2. Fresh Paneer
+3. Pure Ghee
+4. Fresh Curd
+
+Each card must contain:
+- Product image.
+- Product name.
+- Short description.
+- Starting price.
+- Available pack sizes.
+- Availability indicator.
+- View Product button.
+- Add to Cart button.
+
+### Section E: Why Choose VSR Dairy Farms?
+Use factual, configurable selling points such as:
+- Buffalo dairy products.
+- Convenient online ordering.
+- Clear product information.
+- Secure payment processing.
+- Delivery updates.
+- Customer support.
+
+Only display claims such as "100% pure", "chemical-free", "organic", or "farm-fresh within hours" if the business can substantiate them.
+
+### Section F: Farm-to-Home Journey
+Create an animated visual timeline:
+
+Farm → Milk Collection → Quality Checks → Processing → Packaging → Delivery
+
+Describe only the actual processes followed by the business.
+
+### Section G: Featured Products
+Display popular products, prices, pack sizes, and quick-add buttons.
+
+### Section H: Our Farm Story
+Tell the story of VSR Dairy Farms, established in 1980.
+
+Use an animated timeline and farm photography.
+
+Make the story editable through the admin dashboard.
+
+### Section I: Customer Reviews
+Display verified customer reviews only.
+
+Do not invent testimonials, customer identities, ratings, or review counts.
+
+### Section J: Delivery Information
+Allow customers to check delivery availability by entering their PIN code.
+
+Display:
+- Delivery availability.
+- Estimated delivery window, when configured.
+- Applicable delivery charges.
+- Minimum order requirements, if applicable.
+
+Do not promise same-day delivery unless the business can fulfil it.
+
+### Section K: Newsletter
+Allow customers to subscribe to promotional updates with explicit consent.
+
+Provide unsubscribe functionality and store consent records.
+
+### Section L: Footer
+Include:
+- Logo and tagline.
+- Product categories.
+- Contact information.
+- WhatsApp support.
+- Business address.
+- Google Maps directions.
+- Privacy policy.
+- Terms and conditions.
+- Shipping and delivery policy.
+- Refund and cancellation policy.
+- Payment information.
+- Social media links.
+
+All business contact details must be configurable.
+
+## 7. PRODUCT CATALOGUE AND PRODUCT DETAILS
+
+Create a complete product catalogue backed by MySQL.
+
+Each product must support:
+- Product ID.
+- Product name.
+- Slug.
+- Description.
+- Category.
+- Product images.
+- Optional 3D product model.
+- SKU.
+- Pack sizes.
+- Price per variant.
+- Discounted price, when applicable.
+- Tax configuration.
+- Inventory quantity.
+- Stock status.
+- Product weight or volume.
+- Storage instructions.
+- Ingredients and allergen information, where applicable.
+- Shelf life and expiry information, where applicable.
+- Delivery restrictions.
+- Published or unpublished status.
+
+Create these products:
+
+PRODUCT 1: BUFFALO MILK
+- 500 ml: ₹37
+- 1 litre: ₹75
+
+PRODUCT 2: PANEER
+- 500 g: ₹225
+- 1 kg: ₹450
+
+PRODUCT 3: GHEE
+- 500 g: ₹425
+- 1 kg: ₹850
+
+PRODUCT 4: CURD
+- 500 g: ₹45
+- 1 kg: ₹90
+
+Treat these as initial configurable prices. The administrator must be able to change them without editing source code.
+
+Product features:
+- Variant selection.
+- Quantity selection.
+- Image gallery.
+- Product descriptions.
+- Stock validation.
+- Related products.
+- Add to Cart.
+- Buy Now.
+- Delivery PIN code checker.
+- Product availability information.
+
+Use accurate pack sizes and units consistently.
+
+## 8. SHOPPING CART
+
+Implement a fully functional shopping cart.
+
+Required features:
+- Add products to cart.
+- Select product variants.
+- Increase quantity.
+- Decrease quantity.
+- Remove products.
+- Clear cart.
+- Display product image, variant, quantity, and price.
+- Automatically calculate line totals.
+- Automatically calculate subtotal.
+- Apply eligible coupon codes.
+- Calculate configured delivery charges.
+- Display taxes according to the applicable tax configuration.
+- Display the final payable amount.
+- Validate available inventory.
+- Persist the cart for logged-in users.
+- Preserve the cart between page refreshes.
+- Merge guest cart items after login.
+- Update the cart count immediately.
+
+Use the formula:
+
+Line Total = Unit Price × Quantity
+
+Order Total = Subtotal − Eligible Discounts + Applicable Taxes + Delivery Charges
+
+All final calculations must be performed and validated on the server.
+
+Never trust a price or discount amount submitted by the browser.
+
+Prevent negative quantities, invalid variants, expired coupons, and purchases beyond available inventory.
+
+Prevent duplicate cart entries for the same product variant by merging quantities where appropriate.
+
+## 9. CHECKOUT SYSTEM
+
+Build a responsive, easy-to-use checkout page.
+
+Customer information:
+- Full name.
+- Phone number.
+- Email address, when available.
+- Delivery address.
+- House or apartment number.
+- Street or locality.
+- City.
+- State.
+- PIN code.
+- Optional delivery instructions.
+
+Checkout steps:
+1. Review cart.
+2. Enter or select delivery address.
+3. Validate serviceable PIN code.
+4. Calculate delivery charges and applicable taxes.
+5. Review the final order total.
+6. Select payment method.
+7. Complete payment.
+8. Display order confirmation.
+
+Requirements:
+- Validate all required fields.
+- Prevent empty carts from proceeding to checkout.
+- Revalidate prices and stock before creating the order.
+- Reserve inventory safely during checkout where appropriate.
+- Release reservations when payment expires or fails.
+- Prevent duplicate orders from repeated requests.
+- Handle network failures gracefully.
+- Never mark an order as paid based solely on a browser redirect.
+- Generate a unique, human-readable order number.
+- Send confirmation only after the order reaches the appropriate verified state.
+
+Allow guest checkout if supported by the business.
+
+## 10. RAZORPAY PAYMENT INTEGRATION
+
+Integrate Razorpay for online payments.
+
+Supported methods depend on the merchant account and Razorpay configuration.
+
+Implement:
+- Server-created payment orders.
+- Razorpay Checkout integration.
+- UPI.
+- Debit and credit cards.
+- Net banking.
+- Other enabled payment methods.
+- Payment success handling.
+- Payment failure handling.
+- Pending payment handling.
+- Cancellation handling.
+- Refund support.
+- Payment status history.
+- Webhook processing.
+- Transaction reference storage.
+
+Security requirements:
+- Keep Razorpay secret keys exclusively on the server.
+- Store keys in environment variables.
+- Never expose secrets in frontend JavaScript.
+- Verify Razorpay payment signatures on the server.
+- Verify webhook signatures using the raw request body and webhook secret.
+- Use database transactions for order state changes.
+- Make webhook handlers idempotent.
+- Verify amounts and currency against the order record.
+- Prevent replayed requests from creating duplicate payments or orders.
+- Log payment events without storing sensitive card information.
+
+Maintain separate order and payment states.
+
+Example order states:
+- Pending Payment.
+- Confirmed.
+- Processing.
+- Packed.
+- Shipped or Out for Delivery.
+- Delivered.
+- Cancelled.
+- Returned, where applicable.
+
+Example payment states:
+- Created.
+- Pending.
+- Paid.
+- Failed.
+- Refund Pending.
+- Partially Refunded.
+- Refunded.
+
+Provide an understandable error message when a payment fails and allow the customer to retry safely.
+
+Do not claim payment integration is live until merchant credentials, webhook configuration, and production tests are complete.
+
+## 11. CUSTOMER AUTHENTICATION
+
+Implement:
+- Customer registration.
+- Login.
+- OTP-based phone verification.
+- Email verification where configured.
+- Logout.
+- Profile management.
+- Saved delivery addresses.
+- Order history.
+- Reorder functionality.
+- Password recovery if password-based authentication is enabled.
+
+Security requirements:
+- Hash passwords securely.
+- Use secure, HTTP-only cookies for sessions where applicable.
+- Add rate limits to authentication endpoints.
+- Expire OTPs after a short configurable period.
+- Limit OTP attempts and resend requests.
+- Never log OTPs or expose them in production API responses.
+- Validate all authentication inputs.
+
+Use a supported SMS gateway for OTP delivery. Do not simulate OTP delivery in production.
+
+## 12. ORDER TRACKING
+
+Create a customer order-tracking system.
+
+Customers should be able to track an order using:
+- Their authenticated account.
+- A secure order-tracking link.
+- An order number and appropriate verification, if guest tracking is enabled.
+
+Tracking timeline:
+1. Order Placed.
+2. Payment Confirmed.
+3. Order Processing.
+4. Order Packed.
+5. Out for Delivery.
+6. Delivered.
+
+For every update, display:
+- Current order status.
+- Timestamp.
+- Expected delivery date, when available.
+- Delivery notes, when relevant.
+- Support contact option.
+
+Do not display fake real-time GPS tracking.
+
+If a delivery partner provides a real tracking API, integrate it through a secure backend adapter.
+
+Otherwise, provide reliable status-based tracking updated by the administrator.
+
+Send configured order updates by email, SMS, or WhatsApp through approved providers.
+
+## 13. GOOGLE ANALYTICS AND PRODUCT TRACKING
+
+Integrate Google Analytics 4 (GA4) and Google Tag Manager where appropriate.
+
+Implement ecommerce tracking events:
+
+- view_item_list
+- select_item
+- view_item
+- add_to_cart
+- remove_from_cart
+- view_cart
+- begin_checkout
+- add_shipping_info
+- add_payment_info
+- purchase
+- refund
+
+For applicable events, include:
+- Product ID.
+- Product name.
+- Product category.
+- Product variant.
+- Quantity.
+- Unit price.
+- Currency: INR.
+- Transaction ID.
+- Order revenue.
+- Relevant coupon information.
+
+Requirements:
+- Use consistent product IDs across the database, analytics, and product feed.
+- Use the correct ecommerce event schema.
+- Trigger purchase tracking only after payment is verified.
+- Deduplicate purchase events using a unique transaction ID.
+- Avoid counting page refreshes as additional purchases.
+- Prevent duplicate events from React re-renders.
+- Never send passwords, OTPs, card details, or other sensitive personal information to analytics.
+- Test event delivery using Google Analytics DebugView.
+- Document how to configure the GA4 Measurement ID and GTM container ID.
+
+Implement a cookie and analytics consent mechanism appropriate to the applicable privacy requirements.
+
+Where consent is required, do not activate non-essential tracking before the required consent is obtained.
+
+Provide a customer preference mechanism to change analytics consent.
+
+## 14. GOOGLE MERCHANT CENTER AND SEARCH VISIBILITY
+
+Prepare the website for Google product discovery.
+
+Implement:
+- Search-engine-friendly product URLs.
+- Unique page titles and meta descriptions.
+- Product structured data using appropriate Schema.org Product markup.
+- Offer, price, currency, and availability information.
+- Organization structured data.
+- LocalBusiness structured data when appropriate.
+- Product sitemap.
+- XML sitemap.
+- Robots.txt.
+- Canonical URLs.
+- Open Graph metadata.
+- Descriptive image alt text.
+- Fast page loading.
+- Mobile-friendly layouts.
+
+Prepare a product feed suitable for Google Merchant Center.
+
+Feed fields should include:
+- Product ID.
+- Title.
+- Description.
+- Link.
+- Image link.
+- Availability.
+- Price.
+- Condition.
+- Brand.
+- GTIN or other identifiers when legitimately available.
+- Shipping information where required.
+
+Do not fabricate product identifiers.
+
+Keep the feed synchronized with actual prices and inventory.
+
+Document the steps for connecting Google Merchant Center and completing any required verification.
+
+Do not claim that products automatically appear on Google Shopping merely because the feed exists. Merchant Center setup, eligibility, and applicable Google policies must be satisfied.
+
+## 15. CONTACT AND CUSTOMER ENQUIRY SYSTEM
+
+Create a dedicated Contact Us page and a visible support option throughout the website.
+
+Contact form fields:
+- Customer name.
+- Phone number.
+- Email.
+- Enquiry category.
+- Message.
+- Optional order number.
+
+Enquiry categories:
+- Product enquiry.
+- Bulk order.
+- Delivery issue.
+- Payment issue.
+- Refund request.
+- Product quality concern.
+- General enquiry.
+
+Requirements:
+- Validate form inputs.
+- Add spam protection and rate limiting.
+- Save enquiries in MySQL.
+- Generate a unique enquiry reference.
+- Show a successful submission confirmation.
+- Notify the administrator by email.
+- Allow customers to receive an acknowledgement where configured.
+- Allow administrators to view, assign, respond to, and resolve enquiries.
+- Record enquiry status and timestamps.
+- Never silently discard submitted enquiries.
+
+WhatsApp integration:
+- Add a floating WhatsApp contact button.
+- Use a configurable business phone number.
+- Generate a prefilled message when the user selects a product or asks about an order.
+- Never expose private customer data through public URLs.
+- Do not claim a WhatsApp message was sent until the relevant provider confirms it.
+
+Add a Google Maps location section using the actual business address or configured map location.
+
+Do not invent a business address.
+
+## 16. ADMIN DASHBOARD
+
+Build a secure administration dashboard.
+
+Dashboard overview:
+- Total orders.
+- Total sales.
+- Pending payments.
+- Confirmed orders.
+- Orders awaiting dispatch.
+- Delivered orders.
+- Low-stock products.
+- Recent customer enquiries.
+- Recent transactions.
+
+Product management:
+- Create products.
+- Edit products.
+- Delete or archive products.
+- Upload product images.
+- Configure variants.
+- Change prices.
+- Update inventory.
+- Set availability.
+- Configure product descriptions.
+- Manage product categories.
+
+Order management:
+- View order details.
+- Confirm orders.
+- Update fulfilment status.
+- Add delivery notes.
+- Cancel eligible orders.
+- Initiate permitted refunds.
+- View payment references.
+- Export order reports.
+
+Customer management:
+- View customer profiles.
+- View order history.
+- Manage support enquiries.
+- Maintain appropriate access restrictions.
+
+Business settings:
+- Logo.
+- Contact information.
+- Delivery PIN codes.
+- Delivery charges.
+- Tax settings.
+- Coupons.
+- Payment configuration status.
+- Google Analytics IDs.
+- Social media links.
+- Homepage banners.
+- Business hours.
+- Email and notification settings.
+
+Analytics:
+- Sales by date.
+- Best-selling products.
+- Revenue by product category.
+- Order counts.
+- Average order value.
+- Payment failure rate.
+- Product conversion metrics when analytics data is available.
+
+Protect all administration routes and APIs with server-side authorization.
+
+Do not rely on hiding admin buttons in the frontend as a security measure.
+
+## 17. DATABASE DESIGN
+
+Create normalized database tables for:
+
+- users
+- customer_addresses
+- products
+- product_variants
+- product_images
+- inventory
+- carts
+- cart_items
+- orders
+- order_items
+- payments
+- payment_webhook_events
+- order_status_history
+- coupons
+- coupon_redemptions
+- delivery_zones
+- enquiries
+- enquiry_messages
+- reviews
+- notification_logs
+- consent_records
+- admin_users or role assignments
+- audit_logs
+
+Use proper foreign keys, indexes, unique constraints, and transactions.
+
+Store an immutable product name, SKU, variant, and price snapshot in each order item so future product edits do not change historical orders.
+
+Never store raw payment credentials or card details.
+
+Add database migrations and development seed data.
+
+Seed data must be clearly identified as test data and must not become fake production orders or reviews.
+
+## 18. SECURITY AND RELIABILITY
+
+Implement:
+- Server-side input validation.
+- Authentication and authorization.
+- Rate limiting.
+- Secure HTTP headers.
+- CSRF protection where applicable.
+- Protection against SQL injection.
+- XSS prevention.
+- Secure file upload validation.
+- Restricted file types and file sizes.
+- Payment signature verification.
+- Webhook idempotency.
+- Database transactions.
+- Error handling.
+- Structured logging.
+- Request correlation IDs.
+- Backup and recovery guidance.
+- Secret management.
+- Dependency vulnerability checks.
+
+Do not expose database credentials, API keys, private environment variables, stack traces, or sensitive payment details to customers.
+
+Create privacy, terms, cancellation, shipping, and refund pages suitable for the business. Flag any legal terms that require review rather than presenting unverified legal compliance as fact.
+
+## 19. PERFORMANCE AND ACCESSIBILITY
+
+Performance requirements:
+- Responsive design from mobile to desktop.
+- Optimized images in WebP or AVIF where supported.
+- Lazy-loaded images and 3D assets.
+- Dynamic imports for heavy 3D components.
+- Code splitting.
+- Cached public product data where appropriate.
+- Efficient database queries.
+- Pagination for large admin lists.
+- Accessible loading and error states.
+- Avoid unnecessary animation libraries and duplicate dependencies.
+
+Target Core Web Vitals:
+- Largest Contentful Paint: 2.5 seconds or less.
+- Interaction to Next Paint: 200 milliseconds or less.
+- Cumulative Layout Shift: 0.1 or less.
+
+Measure performance under realistic conditions. Do not claim these targets are achieved without testing.
+
+Accessibility:
+- Keyboard navigation.
+- Visible focus indicators.
+- Accessible form labels.
+- Appropriate color contrast.
+- Screen-reader-friendly status messages.
+- Reduced-motion support.
+- Alt text for meaningful images.
+
+## 20. RESPONSIVE DESIGN
+
+Desktop:
+- Cinematic 3D hero.
+- Large product cards.
+- Rich farm storytelling.
+- Smooth transitions.
+
+Tablet:
+- Simplified 3D scenes.
+- Two-column product layouts where appropriate.
+- Responsive navigation.
+
+Mobile:
+- Lightweight hero scene.
+- Touch-friendly controls.
+- Single-column product cards where appropriate.
+- Bottom cart shortcut if useful.
+- Easy checkout.
+- Readable text.
+- Fast image loading.
+- No horizontal overflow.
+
+The website must remain usable even when 3D rendering is disabled.
+
+## 21. REQUIRED PROJECT STRUCTURE
+
+Organize the codebase clearly.
+
+Suggested structure:
+
+src/
+  app/
+    page.tsx
+    shop/
+    products/
+    cart/
+    checkout/
+    account/
+    orders/
+    track-order/
+    about/
+    contact/
+    policies/
+    admin/
+    api/
+  components/
+    layout/
+    navigation/
+    hero/
+    three/
+    products/
+    cart/
+    checkout/
+    tracking/
+    forms/
+    ui/
+  lib/
+    db/
+    auth/
+    payments/
+    analytics/
+    validation/
+    email/
+    notifications/
+    inventory/
+  server/
+    services/
+    repositories/
+  types/
+  config/
+
+prisma/
+  schema.prisma
+  migrations/
+  seed.ts
+
+public/
+  images/
+  models/
+  icons/
+
+tests/
+  unit/
+  integration/
+  e2e/
+
+Adjust the structure if the selected framework requires a different convention.
+
+Separate business logic from UI components.
+
+## 22. REQUIRED TESTING
+
+Write automated tests for:
+
+- Product listing.
+- Variant selection.
+- Cart calculations.
+- Price validation.
+- Inventory validation.
+- Coupon calculations.
+- Checkout validation.
+- Order creation.
+- Payment signature verification.
+- Duplicate webhook handling.
+- Failed payments.
+- Successful payments.
+- Refund handling.
+- Customer authorization.
+- Admin authorization.
+- Order tracking permissions.
+- Contact form submission.
+- Analytics event payloads.
+
+Add end-to-end tests for:
+1. A customer browsing products.
+2. Adding a product to the cart.
+3. Updating quantities.
+4. Entering a delivery address.
+5. Completing a simulated payment.
+6. Viewing the resulting order.
+7. Tracking the order.
+8. An administrator updating the order status.
+
+Use payment-provider test mode for integration tests.
+
+Never use real payments in automated test suites.
+
+## 23. IMPLEMENTATION PHASES
+
+Phase 1: Foundation
+- Set up the project.
+- Configure TypeScript and styling.
+- Create the logo and design system.
+- Build the responsive homepage.
+- Implement the 3D hero and visual assets.
+
+Phase 2: E-commerce
+- Create the product catalogue.
+- Implement MySQL and Prisma.
+- Build variants, inventory, cart, and checkout.
+- Implement customer accounts.
+
+Phase 3: Payments
+- Integrate Razorpay.
+- Verify signatures and webhooks.
+- Implement order states, failed payments, and refunds.
+- Test payment edge cases.
+
+Phase 4: Business operations
+- Build the admin dashboard.
+- Implement order management.
+- Add customer enquiries.
+- Add email and configured notification providers.
+- Add delivery tracking.
+
+Phase 5: Google integration
+- Configure GA4 and GTM.
+- Implement ecommerce events.
+- Prepare Merchant Center product feed.
+- Add SEO metadata and structured data.
+- Test consent behavior and tracking.
+
+Phase 6: Production readiness
+- Write automated tests.
+- Run security checks.
+- Optimize performance.
+- Configure production environment variables.
+- Deploy the application.
+- Run production smoke tests.
+- Verify payment and notification integrations.
+
+## 24. FINAL DELIVERABLES
+
+Deliver:
+
+1. Complete responsive website source code.
+2. Original VSR Dairy Farms logo assets.
+3. 3D animated homepage.
+4. Farm and product visual assets.
+5. Product catalogue.
+6. Shopping cart.
+7. Checkout.
+8. Razorpay payment integration.
+9. Customer authentication.
+10. Order tracking.
+11. MySQL database schema.
+12. Database migrations and seed scripts.
+13. Admin dashboard.
+14. Contact and enquiry system.
+15. WhatsApp contact integration.
+16. Google Analytics ecommerce tracking.
+17. Google Merchant Center feed generation.
+18. SEO and structured data.
+19. Automated tests.
+20. Environment variable example file.
+21. README with installation instructions.
+22. Local development instructions.
+23. Deployment instructions.
+24. Payment gateway setup instructions.
+25. Google Analytics and Merchant Center setup instructions.
+26. Database backup guidance.
+
+## 25. ACCEPTANCE CRITERIA
+
+The project is not complete until:
+
+- The website works on mobile, tablet, and desktop.
+- The logo and dairy branding are implemented.
+- The homepage has a working 3D experience or graceful fallback.
+- All four products are available in the catalogue.
+- Prices and variants load from the database.
+- Add to Cart works.
+- Cart quantities and totals update correctly.
+- Checkout validates customer details.
+- Inventory is checked on the server.
+- Razorpay test payments work end to end.
+- Payment verification is performed on the server.
+- Orders cannot be marked paid using an unverified browser response.
+- Customers can view their orders and delivery status.
+- Administrators can manage products and orders.
+- Contact enquiries are stored and accessible to administrators.
+- Google ecommerce events are tested.
+- Analytics consent is respected where required.
+- Product feed generation works.
+- Secrets are not exposed to the browser.
+- Automated tests pass.
+- The README explains how to run and deploy the application.
+
+Do not substitute screenshots, static mockups, or fake API responses for functional features.
+
+If an integration requires credentials or an external account, implement the integration interface, provide an environment variable template, document the setup, and clearly label the feature as awaiting configuration.
+
+Start by generating the project structure and implementing the application in phases. Keep the code maintainable, type-safe, secure, and ready for deployment.

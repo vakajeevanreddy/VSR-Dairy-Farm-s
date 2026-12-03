@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">VSR Dairy</string>
+    <string name="brand_full_name">VSR DAIRY FARMS</string>
+    <string name="brand_tagline">From Our Farm to Your Home</string>
+    <string name="brand_since">Since 1980</string>
+    <string name="owner_name">CH. Harish</string>
+    <string name="owner_phone_display">+91 81437 13538</string>
+    <string name="store_address">Near Sai Baba Temple, Kavali, Andhra Pradesh 524201</string>
+    <string name="whatsapp_support_prompt">If you have any queries please feel free to reach us — CH. Harish (+91 81437 13538)</string>
+</resources>
