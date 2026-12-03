@@ -1,0 +1,504 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Bike,
+  Lock,
+  LockOpen,
+  MessageCircle,
+  Navigation,
+  Phone,
+  Send,
+  ShieldCheck,
+} from 'lucide-react';
+import {
+  ORDER_STATUS_META,
+  VSR_CONSTANTS,
+  halfPriceFromFull,
+} from '../data/catalog';
+import { useStore } from '../context/StoreContext';
+import { DairyProduct, OrderStatus } from '../types/dairy';
+import {
+  KAVALI_MAPS_EMBED_URL,
+  openMapsToKavaliHub,
+  openWhatsAppSupport,
+} from '../utils/externalLinks';
+
+const ENQUIRY_CATEGORIES = ['Product Enquiry', 'Bulk Order', 'Delivery Issue', 'Order Help'];
+
+export const SupportOwnerPage: React.FC = () => {
+  const navigate = useNavigate();
+  const {
+    products,
+    orders,
+    enquiries,
+    session,
+    riderName,
+    setIsRiderModeEnabled,
+    submitEnquiry,
+    resolveEnquiry,
+    unlockOwnerMode,
+    lockOwnerMode,
+    updateProductPricingAndStock,
+    advanceOrderStatus,
+  } = useStore();
+
+  const [enqName, setEnqName] = useState(session.name);
+  const [enqPhone, setEnqPhone] = useState(session.phone);
+  const [enqCategory, setEnqCategory] = useState(ENQUIRY_CATEGORIES[0]);
+  const [enqOrderNo, setEnqOrderNo] = useState('');
+  const [enqMessage, setEnqMessage] = useState('');
+  const [ownerPinInput, setOwnerPinInput] = useState('');
+  const [ownerPinError, setOwnerPinError] = useState<string | null>(null);
+
+  const pendingOrdersCount = orders.filter(
+    (o) => o.orderStatus !== 'DELIVERED' && o.orderStatus !== 'CANCELLED',
+  ).length;
+
+  const handleEnquirySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = submitEnquiry({
+      customerName: enqName,
+      phone: enqPhone,
+      category: enqCategory,
+      orderNumber: enqOrderNo,
+      message: enqMessage,
+    });
+    if (ok) {
+      setEnqOrderNo('');
+      setEnqMessage('');
+    }
+  };
+
+  return (
+    <div className="vsr-grid-2" style={{ alignItems: 'start' }}>
+      {/* Left Column: Contact + Maps + Delivery Rider Option */}
+      <div style={{ display: 'grid', gap: 18 }}>
+        <div className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 12 }}>
+          <h1 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 800 }}>
+            Contact {VSR_CONSTANTS.BRAND_NAME}
+          </h1>
+          <p className="vsr-serif-italic" style={{ margin: 0, color: 'var(--accent-primary)' }}>
+            If you have any queries please feel free to reach us!
+          </p>
+          <div style={{ fontSize: '0.94rem', lineHeight: 1.6 }}>
+            <div>
+              <strong>Owner:</strong> {VSR_CONSTANTS.OWNER_NAME}
+            </div>
+            <div>
+              <strong>Contact &amp; WhatsApp:</strong> {VSR_CONSTANTS.PHONE_DISPLAY}
+            </div>
+            <div>
+              <strong>Location:</strong> {VSR_CONSTANTS.ADDRESS}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <button
+              type="button"
+              onClick={() =>
+                openWhatsAppSupport(
+                  `Hello ${VSR_CONSTANTS.OWNER_NAME}, I have a query regarding ${VSR_CONSTANTS.BRAND_NAME} (${VSR_CONSTANTS.LANDMARK}).`,
+                )
+              }
+              className="vsr-btn vsr-btn-whatsapp"
+            >
+              <MessageCircle size={17} /> WhatsApp
+            </button>
+            <a href={`tel:+${VSR_CONSTANTS.PHONE_RAW}`} className="vsr-btn vsr-btn-secondary">
+              <Phone size={17} /> Call Harish
+            </a>
+          </div>
+
+          <div
+            style={{
+              borderRadius: 16,
+              overflow: 'hidden',
+              border: '1px solid var(--glass-border)',
+              height: 190,
+            }}
+          >
+            <iframe
+              title="VSR Dairy Farms Location Map"
+              src={KAVALI_MAPS_EMBED_URL}
+              width="100%"
+              height="100%"
+              style={{ border: 0 }}
+              loading="lazy"
+            />
+          </div>
+
+          <button type="button" onClick={openMapsToKavaliHub} className="vsr-btn vsr-btn-secondary">
+            <Navigation size={16} /> Google Maps: {VSR_CONSTANTS.LANDMARK}
+          </button>
+        </div>
+
+        {/* Delivery Rider Portal Card */}
+        <div className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Bike size={26} color="var(--accent-primary)" />
+            <div>
+              <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>Delivery Rider Option</h2>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                Active Rider: {riderName} • {pendingOrdersCount} active deliveries
+              </div>
+            </div>
+          </div>
+          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+            Update live Kavali checkpoints, open turn-by-turn customer directions, and mark orders
+            delivered to notify both customer and {VSR_CONSTANTS.OWNER_NAME}.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setIsRiderModeEnabled(true);
+              navigate('/track');
+            }}
+            className="vsr-btn vsr-btn-primary"
+          >
+            <Bike size={17} /> Open Rider Console &amp; Tracking
+          </button>
+        </div>
+      </div>
+
+      {/* Right Column: Customer Enquiry Form + Owner Manager */}
+      <div style={{ display: 'grid', gap: 18 }}>
+        <form onSubmit={handleEnquirySubmit} className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 10 }}>
+          <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800 }}>Send an Enquiry</h2>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {ENQUIRY_CATEGORIES.map((cat) => {
+              const active = enqCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setEnqCategory(cat)}
+                  className="vsr-btn"
+                  style={{
+                    minHeight: 34,
+                    padding: '4px 12px',
+                    fontSize: '0.8rem',
+                    borderRadius: 999,
+                    background: active ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
+                    color: active ? '#fff' : 'var(--text-primary)',
+                    borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
+                  }}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+
+          <div>
+            <label className="vsr-label" htmlFor="enq-name">
+              Your Name *
+            </label>
+            <input
+              id="enq-name"
+              required
+              type="text"
+              className="vsr-input"
+              value={enqName}
+              onChange={(e) => setEnqName(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <label className="vsr-label" htmlFor="enq-phone">
+              10-Digit Mobile Number *
+            </label>
+            <input
+              id="enq-phone"
+              required
+              type="tel"
+              className="vsr-input"
+              value={enqPhone}
+              onChange={(e) => setEnqPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+            />
+          </div>
+
+          <div>
+            <label className="vsr-label" htmlFor="enq-order">
+              Order ID (Optional)
+            </label>
+            <input
+              id="enq-order"
+              type="text"
+              className="vsr-input"
+              value={enqOrderNo}
+              onChange={(e) => setEnqOrderNo(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <label className="vsr-label" htmlFor="enq-msg">
+              How can {VSR_CONSTANTS.OWNER_NAME} help you? *
+            </label>
+            <textarea
+              id="enq-msg"
+              required
+              rows={3}
+              className="vsr-textarea"
+              value={enqMessage}
+              onChange={(e) => setEnqMessage(e.target.value)}
+            />
+          </div>
+
+          <button type="submit" className="vsr-btn vsr-btn-primary">
+            <Send size={16} /> Submit Enquiry
+          </button>
+        </form>
+
+        {/* Owner Dashboard */}
+        <div className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ShieldCheck size={22} color="var(--accent-primary)" />
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
+                  Owner Manager ({VSR_CONSTANTS.OWNER_NAME})
+                </h2>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Edit live prices, stock &amp; order tracking
+                </div>
+              </div>
+            </div>
+            {session.isOwnerModeUnlocked && (
+              <button type="button" onClick={lockOwnerMode} className="vsr-btn vsr-btn-secondary">
+                <Lock size={15} /> Lock
+              </button>
+            )}
+          </div>
+
+          {!session.isOwnerModeUnlocked ? (
+            <div style={{ display: 'grid', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  type="password"
+                  className="vsr-input"
+                  placeholder="Owner PIN (1980)"
+                  value={ownerPinInput}
+                  onChange={(e) => {
+                    setOwnerPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    setOwnerPinError(null);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!unlockOwnerMode(ownerPinInput)) {
+                      setOwnerPinError('Invalid Owner PIN. Hint: Heritage year 1980.');
+                    }
+                  }}
+                  className="vsr-btn vsr-btn-primary"
+                >
+                  <LockOpen size={16} /> Unlock
+                </button>
+              </div>
+              {ownerPinError && (
+                <div style={{ color: 'var(--status-error)', fontSize: '0.84rem', fontWeight: 700 }}>
+                  {ownerPinError}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 14 }}>
+              <div style={{ fontWeight: 800, color: 'var(--accent-primary)' }}>
+                Manage Product Prices &amp; Stock
+              </div>
+              {products.map((prod) => (
+                <OwnerProductEditor
+                  key={prod.id}
+                  product={prod}
+                  onSave={updateProductPricingAndStock}
+                />
+              ))}
+
+              {orders.length > 0 && (
+                <>
+                  <hr style={{ border: 'none', borderTop: '1px solid var(--glass-border)' }} />
+                  <div style={{ fontWeight: 800, color: 'var(--accent-primary)' }}>
+                    Advance Order Tracking
+                  </div>
+                  {orders.map((order) => {
+                    const nextStatus: OrderStatus | null =
+                      order.orderStatus === 'PLACED'
+                        ? 'CONFIRMED'
+                        : order.orderStatus === 'CONFIRMED'
+                        ? 'PACKED'
+                        : order.orderStatus === 'PACKED'
+                        ? 'OUT_FOR_DELIVERY'
+                        : order.orderStatus === 'OUT_FOR_DELIVERY'
+                        ? 'DELIVERED'
+                        : null;
+                    return (
+                      <div
+                        key={order.orderNumber}
+                        style={{
+                          padding: 12,
+                          borderRadius: 14,
+                          background: 'var(--chip-bg)',
+                          border: '1px solid var(--glass-border)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 800 }}>
+                            {order.orderNumber} • ₹{order.totalInr}
+                          </div>
+                          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                            {order.customerName} • {ORDER_STATUS_META[order.orderStatus].label}
+                          </div>
+                        </div>
+                        {nextStatus ? (
+                          <button
+                            type="button"
+                            onClick={() => advanceOrderStatus(order.orderNumber, nextStatus)}
+                            className="vsr-btn vsr-btn-primary"
+                            style={{ minHeight: 38, fontSize: '0.82rem' }}
+                          >
+                            Mark {ORDER_STATUS_META[nextStatus].label}
+                          </button>
+                        ) : (
+                          <strong style={{ color: 'var(--status-success)' }}>Completed</strong>
+                        )}
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+
+              {enquiries.length > 0 && (
+                <>
+                  <hr style={{ border: 'none', borderTop: '1px solid var(--glass-border)' }} />
+                  <div style={{ fontWeight: 800, color: 'var(--accent-primary)' }}>
+                    Customer Enquiries ({enquiries.length})
+                  </div>
+                  {enquiries.map((enq) => (
+                    <div
+                      key={enq.id}
+                      style={{
+                        padding: 12,
+                        borderRadius: 14,
+                        background: 'var(--chip-bg)',
+                        border: '1px solid var(--glass-border)',
+                        display: 'grid',
+                        gap: 6,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <strong>
+                          {enq.referenceCode} • {enq.customerName}
+                        </strong>
+                        <span style={{ color: 'var(--accent-primary)', fontWeight: 700 }}>{enq.status}</span>
+                      </div>
+                      <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                        +91 {enq.phone} • {enq.category}
+                      </div>
+                      <div style={{ fontSize: '0.9rem' }}>{enq.message}</div>
+                      {enq.status !== 'Resolved' && (
+                        <button
+                          type="button"
+                          onClick={() => resolveEnquiry(enq.id)}
+                          className="vsr-btn vsr-btn-secondary"
+                          style={{ minHeight: 36 }}
+                        >
+                          Mark Resolved
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const OwnerProductEditor: React.FC<{
+  product: DairyProduct;
+  onSave: (id: string, half: number, full: number, stock: number, avail: boolean) => void;
+}> = ({ product, onSave }) => {
+  const [fullPrice, setFullPrice] = useState(String(product.fullPriceInr));
+  const [halfPrice, setHalfPrice] = useState(String(product.halfPriceInr));
+  const [stock, setStock] = useState(String(product.stockQty));
+  const [available, setAvailable] = useState(product.isAvailable);
+
+  return (
+    <div
+      style={{
+        padding: 12,
+        borderRadius: 14,
+        background: 'var(--chip-bg)',
+        border: '1px solid var(--glass-border)',
+        display: 'grid',
+        gap: 8,
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <strong>{product.name}</strong>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.84rem' }}>
+          <input type="checkbox" checked={available} onChange={(e) => setAvailable(e.target.checked)} />
+          Active
+        </label>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 0.8fr', gap: 8 }}>
+        <div>
+          <label className="vsr-label">{product.fullLabel} (₹)</label>
+          <input
+            type="number"
+            className="vsr-input"
+            value={fullPrice}
+            onChange={(e) => {
+              const v = e.target.value;
+              setFullPrice(v);
+              const n = parseInt(v, 10);
+              if (!Number.isNaN(n)) setHalfPrice(String(halfPriceFromFull(n)));
+            }}
+          />
+        </div>
+        <div>
+          <label className="vsr-label">{product.halfLabel} (₹)</label>
+          <input
+            type="number"
+            className="vsr-input"
+            value={halfPrice}
+            onChange={(e) => setHalfPrice(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="vsr-label">Stock</label>
+          <input
+            type="number"
+            className="vsr-input"
+            value={stock}
+            onChange={(e) => setStock(e.target.value)}
+          />
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() =>
+          onSave(
+            product.id,
+            parseInt(halfPrice, 10) || product.halfPriceInr,
+            parseInt(fullPrice, 10) || product.fullPriceInr,
+            parseInt(stock, 10) || product.stockQty,
+            available,
+          )
+        }
+        className="vsr-btn vsr-btn-primary"
+        style={{ minHeight: 38 }}
+      >
+        Save {product.name}
+      </button>
+    </div>
+  );
+};
