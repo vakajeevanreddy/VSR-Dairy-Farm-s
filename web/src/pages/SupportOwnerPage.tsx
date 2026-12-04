@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bike,
@@ -49,6 +49,11 @@ export const SupportOwnerPage: React.FC = () => {
   const [enqMessage, setEnqMessage] = useState('');
   const [ownerPinInput, setOwnerPinInput] = useState('');
   const [ownerPinError, setOwnerPinError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (session.name) setEnqName((prev) => prev || session.name);
+    if (session.phone) setEnqPhone((prev) => prev || session.phone);
+  }, [session.name, session.phone]);
 
   const pendingOrdersCount = orders.filter(
     (o) => o.orderStatus !== 'DELIVERED' && o.orderStatus !== 'CANCELLED',

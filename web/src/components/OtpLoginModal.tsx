@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Lock, MessageSquare, Phone, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, Lock, MessageSquare, Phone, X } from 'lucide-react';
 import { VSR_ASSETS, VSR_CONSTANTS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { sendOtpViaSms, sendOtpViaWhatsApp } from '../utils/externalLinks';
@@ -263,7 +263,7 @@ export const OtpLoginModal: React.FC = () => {
                   className="vsr-btn vsr-btn-primary"
                   style={{ width: '100%' }}
                 >
-                  <Sparkles size={17} /> Send Mobile OTP
+                  <MessageSquare size={17} /> Send Mobile OTP
                 </button>
               )}
             </div>

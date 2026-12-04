@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bike,
@@ -38,7 +38,7 @@ const TRACKING_STAGES: OrderStatus[] = [
   'DELIVERED',
 ];
 
-export const TrackPage: React.FC = () => {
+export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRiderMode = false }) => {
   const {
     orders,
     activeOrderNumber,
@@ -54,9 +54,18 @@ export const TrackPage: React.FC = () => {
     showToast,
   } = useStore();
 
+  useEffect(() => {
+    if (initialRiderMode) setIsRiderModeEnabled(true);
+  }, [initialRiderMode, setIsRiderModeEnabled]);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [riderNameInput, setRiderNameInput] = useState(riderName);
   const [riderPhoneInput, setRiderPhoneInput] = useState(riderPhone);
+
+  useEffect(() => {
+    setRiderNameInput(riderName);
+    setRiderPhoneInput(riderPhone);
+  }, [riderName, riderPhone]);
 
   const matchedOrders = orders.filter((o) => {
     const q = searchQuery.trim().toLowerCase();

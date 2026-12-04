@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -41,6 +41,11 @@ export const CartCheckoutPage: React.FC = () => {
   const [houseNo, setHouseNo] = useState(session.houseNo);
   const [deliveryNotes, setDeliveryNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
+
+  useEffect(() => {
+    if (session.name) setCustomerName((prev) => prev || session.name);
+    if (session.houseNo) setHouseNo((prev) => prev || session.houseNo);
+  }, [session.name, session.houseNo]);
 
   if (cart.length === 0) {
     return (

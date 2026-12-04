@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { Navbar } from './components/Navbar';
 import { OtpLoginModal } from './components/OtpLoginModal';
@@ -14,11 +14,20 @@ import { TrackPage } from './pages/TrackPage';
 import { SupportOwnerPage } from './pages/SupportOwnerPage';
 import { VSR_CONSTANTS } from './data/catalog';
 
+const ScrollToTop: React.FC = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pathname]);
+  return null;
+};
+
 const AppShell: React.FC = () => {
   const { toastMessage, clearToast } = useStore();
 
   return (
     <div className="vsr-app-shell">
+      <ScrollToTop />
       {/* Ambient Drifting Glass Orbs */}
       <div className="vsr-orb-layer no-print" aria-hidden="true">
         <div className="vsr-orb vsr-orb-1" />
@@ -35,6 +44,7 @@ const AppShell: React.FC = () => {
           <Route path="/product/:slug" element={<ProductDetailPage />} />
           <Route path="/cart" element={<CartCheckoutPage />} />
           <Route path="/track" element={<TrackPage />} />
+          <Route path="/rider" element={<TrackPage initialRiderMode />} />
           <Route path="/support" element={<SupportOwnerPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
