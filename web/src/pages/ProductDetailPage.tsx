@@ -382,7 +382,7 @@ export const ProductDetailPage: React.FC = () => {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))',
               gap: 8,
             }}
           >

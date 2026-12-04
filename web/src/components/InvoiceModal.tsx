@@ -128,6 +128,13 @@ export const InvoiceModal: React.FC = () => {
             <div style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: 2 }}>
               Payment: {invoiceOrder.paymentMethod} • {invoiceOrder.paymentStatus}
             </div>
+            {(invoiceOrder.receiptNumber || invoiceOrder.utrNumber) && (
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: 2 }}>
+                {invoiceOrder.receiptNumber ? `Receipt: ${invoiceOrder.receiptNumber}` : ''}
+                {invoiceOrder.receiptNumber && invoiceOrder.utrNumber ? ' • ' : ''}
+                {invoiceOrder.utrNumber ? `UTR: ${invoiceOrder.utrNumber}` : ''}
+              </div>
+            )}
           </div>
 
           <hr style={{ border: 'none', borderTop: '1px solid var(--glass-border)', margin: '4px 0' }} />

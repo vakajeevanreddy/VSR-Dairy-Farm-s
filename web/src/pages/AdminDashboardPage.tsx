@@ -42,6 +42,7 @@ export const AdminDashboardPage: React.FC = () => {
     assignOrderRider,
     decideRefundRequest,
     adminVerifyUpi,
+    markPaymentFailed,
     updateSubscriptionAction,
     resolveEnquiry,
     showToast,
@@ -55,6 +56,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>('ALL');
   const [riderEdits, setRiderEdits] = useState<Record<string, { name: string; phone: string }>>({});
   const [refundNotes, setRefundNotes] = useState<Record<string, string>>({});
+  const [adminUtrEdits, setAdminUtrEdits] = useState<Record<string, string>>({});
 
   useEffect(() => {
     document.title = `Admin Console • ${VSR_CONSTANTS.BRAND_NAME}`;
@@ -754,23 +756,61 @@ export const AdminDashboardPage: React.FC = () => {
                       {tx.utrNumber ? ` • UTR ${tx.utrNumber}` : ''}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span className="vsr-pill" style={{ fontSize: '0.76rem' }}>
                       {tx.status}
                     </span>
-                    {tx.method === 'UPI' && tx.status === 'UTR_SUBMITTED' && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const res = await adminVerifyUpi(tx.orderNumber, tx.utrNumber);
-                          if (!res.ok && res.error) showToast(res.error);
-                        }}
-                        className="vsr-btn vsr-btn-success"
-                        style={{ minHeight: 34, padding: '4px 10px', fontSize: '0.76rem' }}
-                      >
-                        <CheckCircle2 size={14} /> Confirm Paid
-                      </button>
-                    )}
+                    {tx.method === 'UPI' &&
+                      (tx.status === 'PENDING' || tx.status === 'UTR_SUBMITTED' || tx.status === 'FAILED') && (
+                        <>
+                          <input
+                            type="text"
+                            className="vsr-input"
+                            placeholder="Enter 10–22 char UTR"
+                            aria-label={`UPI UTR for ${tx.orderNumber}`}
+                            value={adminUtrEdits[tx.orderNumber] ?? tx.utrNumber ?? ''}
+                            onChange={(e) =>
+                              setAdminUtrEdits((prev) => ({
+                                ...prev,
+                                [tx.orderNumber]: e.target.value.toUpperCase(),
+                              }))
+                            }
+                            style={{
+                              width: 180,
+                              minHeight: 34,
+                              padding: '4px 10px',
+                              fontSize: '0.78rem',
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const utrVal = (adminUtrEdits[tx.orderNumber] ?? tx.utrNumber ?? '').trim();
+                              const res = await adminVerifyUpi(tx.orderNumber, utrVal);
+                              if (!res.ok && res.error) showToast(res.error);
+                            }}
+                            className="vsr-btn vsr-btn-success"
+                            style={{ minHeight: 34, padding: '4px 10px', fontSize: '0.76rem' }}
+                          >
+                            <CheckCircle2 size={14} /> Confirm Paid
+                          </button>
+                          {tx.status !== 'FAILED' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void markPaymentFailed(
+                                  tx.orderNumber,
+                                  'UPI credit not received / invalid UTR',
+                                )
+                              }
+                              className="vsr-btn vsr-btn-danger"
+                              style={{ minHeight: 34, padding: '4px 10px', fontSize: '0.76rem' }}
+                            >
+                              <AlertTriangle size={14} /> Reject / Mark Failed
+                            </button>
+                          )}
+                        </>
+                      )}
                   </div>
                 </div>
               ))
@@ -830,6 +870,21 @@ const AdminInventoryCard: React.FC<{
   const [threshold, setThreshold] = useState(String(product.lowStockThreshold));
   const [available, setAvailable] = useState(product.isAvailable);
 
+  useEffect(() => {
+    setFullPrice(String(product.fullPriceInr));
+    setHalfPrice(String(product.halfPriceInr));
+    setStock(String(product.stockQty));
+    setThreshold(String(product.lowStockThreshold));
+    setAvailable(product.isAvailable);
+  }, [
+    product.id,
+    product.fullPriceInr,
+    product.halfPriceInr,
+    product.stockQty,
+    product.lowStockThreshold,
+    product.isAvailable,
+  ]);
+
   return (
     <div
       style={{
@@ -848,7 +903,7 @@ const AdminInventoryCard: React.FC<{
           Active
         </label>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: 8 }}>
         <div>
           <label className="vsr-label">{product.fullLabel} (₹)</label>
           <input
@@ -876,6 +931,7 @@ const AdminInventoryCard: React.FC<{
           <label className="vsr-label">Stock</label>
           <input
             type="number"
+            min={0}
             className="vsr-input"
             value={stock}
             onChange={(e) => setStock(e.target.value)}
@@ -885,6 +941,7 @@ const AdminInventoryCard: React.FC<{
           <label className="vsr-label">Min Alert</label>
           <input
             type="number"
+            min={0}
             className="vsr-input"
             value={threshold}
             onChange={(e) => setThreshold(e.target.value)}
@@ -893,16 +950,20 @@ const AdminInventoryCard: React.FC<{
       </div>
       <button
         type="button"
-        onClick={() =>
+        onClick={() => {
+          const parsedHalf = parseInt(halfPrice, 10);
+          const parsedFull = parseInt(fullPrice, 10);
+          const parsedStock = parseInt(stock, 10);
+          const parsedThreshold = parseInt(threshold, 10);
           void onSave(
             product.id,
-            parseInt(halfPrice, 10) || product.halfPriceInr,
-            parseInt(fullPrice, 10) || product.fullPriceInr,
-            parseInt(stock, 10) ?? product.stockQty,
+            Number.isNaN(parsedHalf) || parsedHalf <= 0 ? product.halfPriceInr : parsedHalf,
+            Number.isNaN(parsedFull) || parsedFull <= 0 ? product.fullPriceInr : parsedFull,
+            Number.isNaN(parsedStock) ? product.stockQty : Math.max(0, parsedStock),
             available,
-            parseInt(threshold, 10) || product.lowStockThreshold,
-          )
-        }
+            Number.isNaN(parsedThreshold) ? product.lowStockThreshold : Math.max(0, parsedThreshold),
+          );
+        }}
         className="vsr-btn vsr-btn-primary"
         style={{ minHeight: 38 }}
       >

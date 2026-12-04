@@ -132,6 +132,7 @@ fun TrackAndInvoiceScreen(
   ) { _ -> }
 
   if (uiState.orders.isEmpty()) {
+    val isSearchEmpty = uiState.trackSearchInput.isNotBlank()
     Column(
       modifier = modifier.fillMaxSize().padding(24.dp).testTag("empty_orders_view"),
       verticalArrangement = Arrangement.Center,
@@ -142,19 +143,37 @@ fun TrackAndInvoiceScreen(
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          Icon(Icons.Filled.LocalShipping, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(54.dp))
+          Icon(
+            if (isSearchEmpty) Icons.Filled.Search else Icons.Filled.LocalShipping,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(54.dp),
+          )
           Text(
-            text = "No orders placed yet",
+            text = if (isSearchEmpty) "No matching orders" else "No orders placed yet",
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
-            text = "Once you place an order, track every farm-to-home stage and download your VSR branded PDF bill right here.",
+            text = if (isSearchEmpty) {
+              "No orders matched \"${uiState.trackSearchInput.trim()}\". Clear the search filter to see all orders."
+            } else {
+              "Once you place an order, track every farm-to-home stage and download your VSR branded PDF bill right here."
+            },
             style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-          Button(onClick = onNavigateToShop, modifier = Modifier.minimumInteractiveComponentSize()) {
-            Text("Order Fresh Dairy")
+          if (isSearchEmpty) {
+            Button(
+              onClick = { onSearchChange("") },
+              modifier = Modifier.minimumInteractiveComponentSize().testTag("clear_track_search_button"),
+            ) {
+              Text("Clear Search")
+            }
+          } else {
+            Button(onClick = onNavigateToShop, modifier = Modifier.minimumInteractiveComponentSize()) {
+              Text("Order Fresh Dairy")
+            }
           }
         }
       }
@@ -347,7 +366,7 @@ fun TrackAndInvoiceScreen(
 
           trackingStages.forEachIndexed { index, stage ->
             val completed = currentStepIdx >= stage.stepIndex
-            val matchingEntry = timeline.firstOrNull { it.status == stage }
+            val matchingEntry = timeline.lastOrNull { it.status == stage }
             Row(
               modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
               verticalAlignment = Alignment.Top,
@@ -479,7 +498,13 @@ fun TrackAndInvoiceScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            if (order.paymentMethod.contains("UPI", ignoreCase = true)) {
+            val isPaidOrVerified = order.paymentStatus.contains("Verified", ignoreCase = true) ||
+              order.paymentStatus.contains("Paid", ignoreCase = true)
+            if (
+              order.paymentMethod.contains("UPI", ignoreCase = true) &&
+              order.statusEnum != OrderStatus.CANCELLED &&
+              !isPaidOrVerified
+            ) {
               OutlinedButton(
                 onClick = { ExternalIntents.openUpiPayment(context, order.totalInr, order.orderNumber) },
                 modifier = Modifier.weight(1f).minimumInteractiveComponentSize(),

@@ -36,6 +36,7 @@ export const CartCheckoutPage: React.FC = () => {
     setCheckoutLocality,
     priceBreakdown,
     session,
+    needsSessionReauth,
     savedAddresses,
     saveAddress,
     openLoginModal,
@@ -87,19 +88,6 @@ export const CartCheckoutPage: React.FC = () => {
     e.preventDefault();
     if (isPlacingOrder) return;
 
-    if (saveThisAddress && houseNo.trim()) {
-      await saveAddress({
-        label: addressLabel,
-        recipientName: customerName.trim() || session.name || 'Customer',
-        houseNo: houseNo.trim(),
-        streetLocality: checkoutLocality.trim(),
-        city: 'Kavali',
-        pinCode: checkoutPinCode.trim(),
-        landmark: deliveryNotes.trim(),
-        isDefault: savedAddresses.length === 0,
-      });
-    }
-
     const order = await placeOrder({
       customerName: customerName || session.name,
       customerEmail: customerEmail || session.email,
@@ -111,6 +99,18 @@ export const CartCheckoutPage: React.FC = () => {
     });
 
     if (order) {
+      if (saveThisAddress && houseNo.trim()) {
+        await saveAddress({
+          label: addressLabel,
+          recipientName: customerName.trim() || session.name || 'Customer',
+          houseNo: houseNo.trim(),
+          streetLocality: checkoutLocality.trim(),
+          city: 'Kavali',
+          pinCode: checkoutPinCode.trim(),
+          landmark: deliveryNotes.trim(),
+          isDefault: savedAddresses.length === 0,
+        });
+      }
       navigate('/track');
     }
   };
@@ -234,29 +234,40 @@ export const CartCheckoutPage: React.FC = () => {
       {/* Right Column: OTP Gate + Saved Addresses + Address Form + Payment */}
       <form onSubmit={handleCheckout} style={{ display: 'grid', gap: 16 }}>
         {/* OTP Gate */}
-        <div className="vsr-glass-card vsr-glass-card-strong">
+        <div
+          className="vsr-glass-card vsr-glass-card-strong"
+          style={needsSessionReauth ? { borderColor: 'var(--vsr-saffron)' } : undefined}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              {session.isVerified ? (
+              {session.isVerified && !needsSessionReauth ? (
                 <CheckCircle2 size={24} color="var(--status-success)" />
               ) : (
                 <ShieldCheck size={24} color="var(--accent-primary)" />
               )}
               <div>
                 <div style={{ fontWeight: 800 }}>
-                  {session.isVerified
+                  {needsSessionReauth
+                    ? `Re-Verify Mobile OTP (+91 ${session.phone})`
+                    : session.isVerified
                     ? `Mobile Verified (+91 ${session.phone})`
                     : 'Customer Mobile OTP Verification'}
                 </div>
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  {session.isVerified
+                  {needsSessionReauth
+                    ? 'Page refreshed — verify a quick OTP to confirm your live order'
+                    : session.isVerified
                     ? 'Ready for instant invoice, order receipts & delivery updates'
                     : 'Verify your mobile number via OTP to place your order'}
                 </div>
               </div>
             </div>
-            <button type="button" onClick={openLoginModal} className="vsr-btn vsr-btn-secondary">
-              {session.isVerified ? 'Account' : 'Login / OTP'}
+            <button
+              type="button"
+              onClick={openLoginModal}
+              className={needsSessionReauth ? 'vsr-btn vsr-btn-primary' : 'vsr-btn vsr-btn-secondary'}
+            >
+              {needsSessionReauth ? 'Re-Verify OTP' : session.isVerified ? 'Account' : 'Login / OTP'}
             </button>
           </div>
         </div>

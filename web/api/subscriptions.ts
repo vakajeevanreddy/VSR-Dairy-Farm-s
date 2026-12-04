@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { findServerZone } from './_lib/kavaliPricing';
 import { dispatchBusinessNotification } from './_lib/notifications';
@@ -114,7 +115,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const startDt = new Date(`${startDate}T00:00:00Z`);
     const renewalDays = frequency === 'WEEKLY' ? 7 : 30;
     const renewalDt = new Date(startDt.getTime() + renewalDays * 86400_000);
-    const subCode = `SUB-${String(Date.now() % 100000).padStart(5, '0')}`;
+    const subCode = `SUB-${String(crypto.randomInt(100000, 1000000))}`;
 
     const unitPrice = variantType === 'HALF' ? prod.half_price_inr : prod.full_price_inr;
     const variantLabel = variantType === 'HALF' ? prod.half_label : prod.full_label;
@@ -182,11 +183,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
 
     if (action === 'SEND_RENEWAL_REMINDER') {
-      await sbRequest('subscriptions', {
+      const remPatch = await sbRequest('subscriptions', {
         method: 'PATCH',
         query: { id: `eq.${id}` },
         body: { reminder_sent: true, updated_at: new Date().toISOString() },
       });
+      if (!remPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: remPatch.error || 'Could not update reminder status.' });
+      }
       await dispatchBusinessNotification({
         recipientRole: 'CUSTOMER',
         recipientContact: String(sub.customer_phone),
@@ -214,11 +218,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return sendJson(res, 400, { ok: false, error: 'Unsupported subscription action.' });
     }
 
-    await sbRequest('subscriptions', {
+    const patchRes = await sbRequest('subscriptions', {
       method: 'PATCH',
       query: { id: `eq.${id}` },
       body: patchBody,
     });
+    if (!patchRes.ok) {
+      return sendJson(res, 500, { ok: false, error: patchRes.error || 'Could not update subscription.' });
+    }
     return sendJson(res, 200, { ok: true });
   }
 

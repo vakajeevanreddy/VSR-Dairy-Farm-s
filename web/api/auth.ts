@@ -31,10 +31,28 @@ interface AdminConfigRow {
 
 interface OtpChallengeRow {
   id: string;
+  phone?: string;
+  otp_hash?: string;
+  otp_salt?: string;
   attempts: number;
   max_attempts: number;
   consumed_at: string | null;
   expires_at: string;
+}
+
+type OtpDeliveryMode =
+  | 'SMS_FAST2SMS'
+  | 'SMS_MSG91'
+  | 'SMS_TWILIO'
+  | 'WHATSAPP_CLOUD'
+  | 'EMAIL'
+  | 'PREVIEW';
+
+interface OtpDispatchResult {
+  sent: boolean;
+  mode: OtpDeliveryMode;
+  channelLabel: string;
+  note: string;
 }
 
 const globalForOtp = globalThis as unknown as {
@@ -53,10 +71,158 @@ function markChallengeConsumedLocal(cid: string) {
   }
 }
 
-async function sendWhatsAppOtp(phoneTenDigits: string, otpCode: string): Promise<boolean> {
+function extractChallengeIdUnsafe(token: string): string | undefined {
+  if (!token || !token.includes('.')) return undefined;
+  const [encoded] = token.split('.');
+  if (!encoded) return undefined;
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as { cid?: unknown };
+    return typeof parsed.cid === 'string' && isValidUuid(parsed.cid) ? parsed.cid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function sendFast2SmsOtp(phoneTenDigits: string, otpCode: string): Promise<{ ok: boolean; reason?: string }> {
+  const apiKey = (process.env.FAST2SMS_API_KEY || '').trim();
+  if (!apiKey) return { ok: false };
+  const route = (process.env.FAST2SMS_ROUTE || 'otp').trim().toLowerCase();
+  const senderId = (process.env.FAST2SMS_SENDER_ID || '').trim();
+  const templateId = (process.env.FAST2SMS_TEMPLATE_ID || '').trim();
+  const payload: Record<string, string> =
+    route === 'dlt' && senderId && templateId
+      ? {
+          route: 'dlt',
+          sender_id: senderId,
+          message: templateId,
+          variables_values: otpCode,
+          numbers: phoneTenDigits,
+        }
+      : route === 'q'
+        ? {
+            route: 'q',
+            message: `VSR Dairy Farms OTP is ${otpCode}. Valid for 3 minutes. Do not share this code.`,
+            numbers: phoneTenDigits,
+          }
+        : {
+            route: 'otp',
+            variables_values: otpCode,
+            numbers: phoneTenDigits,
+          };
+  try {
+    const resp = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+      method: 'POST',
+      headers: {
+        authorization: apiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined,
+    });
+    if (resp.ok) return { ok: true };
+    return { ok: false, reason: `Fast2SMS HTTP ${resp.status}` };
+  } catch {
+    return { ok: false, reason: 'Fast2SMS network timeout' };
+  }
+}
+
+async function sendMsg91Otp(phoneTenDigits: string, otpCode: string): Promise<{ ok: boolean; reason?: string }> {
+  const authKey = (process.env.MSG91_AUTH_KEY || '').trim();
+  const templateId = (process.env.MSG91_TEMPLATE_ID || '').trim();
+  if (!authKey || !templateId) return { ok: false };
+  try {
+    const resp = await fetch('https://control.msg91.com/api/v5/otp', {
+      method: 'POST',
+      headers: {
+        authkey: authKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        template_id: templateId,
+        mobile: `91${phoneTenDigits}`,
+        otp: otpCode,
+        otp_expiry: 3,
+      }),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined,
+    });
+    if (resp.ok) return { ok: true };
+    return { ok: false, reason: `MSG91 HTTP ${resp.status}` };
+  } catch {
+    return { ok: false, reason: 'MSG91 network timeout' };
+  }
+}
+
+async function sendTwilioSmsOtp(phoneTenDigits: string, otpCode: string): Promise<{ ok: boolean; reason?: string }> {
+  const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
+  const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+  const fromNumber = (process.env.TWILIO_FROM_NUMBER || '').trim();
+  if (!accountSid || !authToken || !fromNumber) return { ok: false };
+  try {
+    const form = new URLSearchParams({
+      To: `+91${phoneTenDigits}`,
+      From: fromNumber,
+      Body: `VSR Dairy Farms login OTP: ${otpCode}. Valid for 3 minutes. Do not share this code.`,
+    });
+    const basicAuth = Buffer.from(`${accountSid}:${authToken}`, 'utf8').toString('base64');
+    const resp = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${basicAuth}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: form.toString(),
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined,
+      },
+    );
+    if (resp.ok) return { ok: true };
+    return { ok: false, reason: `Twilio HTTP ${resp.status}` };
+  } catch {
+    return { ok: false, reason: 'Twilio network timeout' };
+  }
+}
+
+async function sendWhatsAppOtp(phoneTenDigits: string, otpCode: string): Promise<{ ok: boolean; reason?: string }> {
   const token = (process.env.WHATSAPP_CLOUD_TOKEN || '').trim();
   const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim();
-  if (!token || !phoneNumberId) return false;
+  if (!token || !phoneNumberId) return { ok: false };
+
+  const templateName = (process.env.WHATSAPP_OTP_TEMPLATE_NAME || '').trim();
+  const templateLang = (process.env.WHATSAPP_OTP_TEMPLATE_LANG || 'en_US').trim();
+
+  // Meta WhatsApp Cloud API requires an approved Authentication Template for business-initiated OTPs.
+  const bodyPayload = templateName
+    ? {
+        messaging_product: 'whatsapp',
+        to: `91${phoneTenDigits}`,
+        type: 'template',
+        template: {
+          name: templateName,
+          language: { code: templateLang },
+          components: [
+            {
+              type: 'body',
+              parameters: [{ type: 'text', text: otpCode }],
+            },
+            {
+              type: 'button',
+              sub_type: 'url',
+              index: '0',
+              parameters: [{ type: 'text', text: otpCode }],
+            },
+          ],
+        },
+      }
+    : {
+        messaging_product: 'whatsapp',
+        to: `91${phoneTenDigits}`,
+        type: 'text',
+        text: {
+          body: `VSR Dairy Farms login OTP: ${otpCode}. Valid for 3 minutes. Do not share this code with anyone.`,
+        },
+      };
+
   try {
     const resp = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`, {
       method: 'POST',
@@ -64,20 +230,138 @@ async function sendWhatsAppOtp(phoneTenDigits: string, otpCode: string): Promise
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
+      body: JSON.stringify(bodyPayload),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined,
+    });
+    if (resp.ok) return { ok: true };
+    return {
+      ok: false,
+      reason: templateName
+        ? `WhatsApp template rejected (HTTP ${resp.status})`
+        : `WhatsApp HTTP ${resp.status} — set WHATSAPP_OTP_TEMPLATE_NAME for new customers`,
+    };
+  } catch {
+    return { ok: false, reason: 'WhatsApp Cloud network timeout' };
+  }
+}
+
+async function sendEmailOtp(email: string, phoneTenDigits: string, otpCode: string): Promise<{ ok: boolean; reason?: string }> {
+  const apiKey = (process.env.RESEND_API_KEY || '').trim();
+  const from = (process.env.RESEND_FROM_EMAIL || 'VSR Dairy Farms <orders@vsrdairyfarms.in>').trim();
+  if (!apiKey || !email) return { ok: false };
+  try {
+    const resp = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to: `91${phoneTenDigits}`,
-        type: 'text',
-        text: {
-          body: `VSR Dairy Farms login OTP: ${otpCode}. Valid for 3 minutes. Do not share this code with anyone.`,
-        },
+        from,
+        to: [email],
+        subject: `Your VSR Dairy Farms Login OTP: ${otpCode}`,
+        text: `VSR Dairy Farms login OTP for +91 ${phoneTenDigits}: ${otpCode}\n\nValid for 3 minutes. Do not share this code with anyone.\n— VSR Dairy Farms, Sai Baba Temple, Kavali`,
       }),
       signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined,
     });
-    return resp.ok;
+    if (resp.ok) return { ok: true };
+    return { ok: false, reason: `Email OTP HTTP ${resp.status}` };
   } catch {
-    return false;
+    return { ok: false, reason: 'Email OTP network timeout' };
   }
+}
+
+async function dispatchLiveOtp(
+  phoneTenDigits: string,
+  otpCode: string,
+  email: string,
+): Promise<OtpDispatchResult> {
+  const failures: string[] = [];
+
+  if ((process.env.FAST2SMS_API_KEY || '').trim()) {
+    const r = await sendFast2SmsOtp(phoneTenDigits, otpCode);
+    if (r.ok) {
+      return {
+        sent: true,
+        mode: 'SMS_FAST2SMS',
+        channelLabel: 'Live SMS',
+        note: `OTP sent via SMS to +91 ${phoneTenDigits}. Valid for 3 minutes.`,
+      };
+    }
+    if (r.reason) failures.push(r.reason);
+  }
+
+  if ((process.env.MSG91_AUTH_KEY || '').trim() && (process.env.MSG91_TEMPLATE_ID || '').trim()) {
+    const r = await sendMsg91Otp(phoneTenDigits, otpCode);
+    if (r.ok) {
+      return {
+        sent: true,
+        mode: 'SMS_MSG91',
+        channelLabel: 'Live SMS',
+        note: `OTP sent via SMS to +91 ${phoneTenDigits}. Valid for 3 minutes.`,
+      };
+    }
+    if (r.reason) failures.push(r.reason);
+  }
+
+  if (
+    (process.env.TWILIO_ACCOUNT_SID || '').trim() &&
+    (process.env.TWILIO_AUTH_TOKEN || '').trim() &&
+    (process.env.TWILIO_FROM_NUMBER || '').trim()
+  ) {
+    const r = await sendTwilioSmsOtp(phoneTenDigits, otpCode);
+    if (r.ok) {
+      return {
+        sent: true,
+        mode: 'SMS_TWILIO',
+        channelLabel: 'Live SMS',
+        note: `OTP sent via SMS to +91 ${phoneTenDigits}. Valid for 3 minutes.`,
+      };
+    }
+    if (r.reason) failures.push(r.reason);
+  }
+
+  if ((process.env.WHATSAPP_CLOUD_TOKEN || '').trim() && (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim()) {
+    const r = await sendWhatsAppOtp(phoneTenDigits, otpCode);
+    if (r.ok) {
+      return {
+        sent: true,
+        mode: 'WHATSAPP_CLOUD',
+        channelLabel: 'WhatsApp',
+        note: `OTP sent via WhatsApp to +91 ${phoneTenDigits}. Valid for 3 minutes.`,
+      };
+    }
+    if (r.reason) failures.push(r.reason);
+  }
+
+  if (email && (process.env.RESEND_API_KEY || '').trim()) {
+    const r = await sendEmailOtp(email, phoneTenDigits, otpCode);
+    if (r.ok) {
+      return {
+        sent: true,
+        mode: 'EMAIL',
+        channelLabel: 'Email',
+        note: `OTP sent to ${email} for +91 ${phoneTenDigits}. Valid for 3 minutes.`,
+      };
+    }
+    if (r.reason) failures.push(r.reason);
+  }
+
+  if (failures.length > 0) {
+    return {
+      sent: false,
+      mode: 'PREVIEW',
+      channelLabel: 'Preview Fallback',
+      note: `Live OTP gateway returned an error (${failures.join('; ')}). Showing temporary on-screen OTP below so you can still sign in.`,
+    };
+  }
+
+  return {
+    sent: false,
+    mode: 'PREVIEW',
+    channelLabel: 'Preview Mode',
+    note: 'Live SMS/WhatsApp OTP gateway is not configured on the server yet. Use the temporary on-screen OTP below (configure FAST2SMS_API_KEY, MSG91, Twilio, or WhatsApp Template in Vercel for live mobile SMS).',
+  };
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
@@ -96,6 +380,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       });
       adminClaimed = Boolean(cfg.ok && cfg.data && cfg.data.length > 0);
     }
+    const smsOtpConfigured = Boolean(
+      (process.env.FAST2SMS_API_KEY || '').trim() ||
+        ((process.env.MSG91_AUTH_KEY || '').trim() && (process.env.MSG91_TEMPLATE_ID || '').trim()) ||
+        ((process.env.TWILIO_ACCOUNT_SID || '').trim() &&
+          (process.env.TWILIO_AUTH_TOKEN || '').trim() &&
+          (process.env.TWILIO_FROM_NUMBER || '').trim()),
+    );
     return sendJson(res, 200, {
       ok: true,
       authenticated: Boolean(auth),
@@ -103,6 +394,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       sub: auth?.sub ?? null,
       adminConfigured: adminClaimed,
       supabaseConfigured: db.configured,
+      smsOtpConfigured,
+      whatsappConfigured: Boolean(process.env.WHATSAPP_CLOUD_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
+      sessionSecretConfigured: Boolean((process.env.SESSION_SIGNING_SECRET || '').trim()),
     });
   }
 
@@ -128,8 +422,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   if (action === 'customer_send_otp') {
     const phone = normalizeIndianPhone(body.phone);
+    const email = sanitizeText(body.email, 140);
     if (!isValidIndianPhone(phone)) {
       return sendJson(res, 400, { ok: false, error: 'Valid 10-digit Indian mobile required' });
+    }
+    if (!isValidEmail(email)) {
+      return sendJson(res, 400, { ok: false, error: 'Please enter a valid email address or leave it blank.' });
     }
 
     const ipLimit = checkRateLimit(`auth:send_otp:ip:${clientIp}`, 12, 10 * 60_000);
@@ -164,17 +462,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     }
 
-    const waSent = await sendWhatsAppOtp(phone, otpCode);
-    const waConfigured = Boolean(process.env.WHATSAPP_CLOUD_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+    const dispatch = await dispatchLiveOtp(phone, otpCode, email);
 
     return sendJson(res, 200, {
       ok: true,
       phone,
       challengeToken: signed.token,
       expiresInSeconds: 180,
-      deliveryMode: waSent ? 'WHATSAPP_CLOUD' : 'PREVIEW',
-      // Only surface preview OTP when live WhatsApp OTP delivery is not configured
-      previewOtp: !waConfigured || !waSent ? otpCode : undefined,
+      deliveryMode: dispatch.mode,
+      deliveryChannelLabel: dispatch.channelLabel,
+      deliveryNote: dispatch.note,
+      // Only surface preview OTP when no live SMS/WhatsApp/Email provider delivered it
+      previewOtp: dispatch.sent ? undefined : otpCode,
     });
   }
 
@@ -206,7 +505,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
 
     const verification = verifyOtpChallengeToken(challengeToken, phone, otpCode);
-    const challengeId = verification.challengeId;
+    const challengeId = verification.challengeId || extractChallengeIdUnsafe(challengeToken);
 
     if (challengeId && (globalForOtp.__vsrConsumedChallenges as Set<string>).has(challengeId)) {
       return sendJson(res, 401, { ok: false, error: 'This OTP has already been used. Request a fresh code.' });
@@ -216,7 +515,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (db.configured && challengeId && isValidUuid(challengeId)) {
       const challengeRes = await sbRequest<OtpChallengeRow[]>('otp_challenges', {
         query: {
-          select: 'id,attempts,max_attempts,consumed_at,expires_at',
+          select: 'id,phone,otp_hash,otp_salt,attempts,max_attempts,consumed_at,expires_at',
           id: `eq.${challengeId}`,
           limit: '1',
         },
@@ -233,7 +532,28 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     }
 
-    if (!verification.valid) {
+    // Authoritative DB verification fallback when serverless cold start rotated ephemeral signing secret
+    let verified = verification.valid;
+    let failureReason = verification.reason || 'OTP verification failed.';
+    if (
+      !verified &&
+      dbRow &&
+      dbRow.otp_hash &&
+      dbRow.otp_salt &&
+      dbRow.phone === phone &&
+      verification.reason === 'Verification challenge signature invalid.'
+    ) {
+      const expiresMs = new Date(dbRow.expires_at).getTime();
+      if (Number.isNaN(expiresMs) || expiresMs < Date.now()) {
+        failureReason = 'OTP expired. Request a fresh code.';
+      } else if (verifyPasscodeHash(`${phone}:${otpCode.trim()}`, dbRow.otp_hash, dbRow.otp_salt)) {
+        verified = true;
+      } else {
+        failureReason = 'Incorrect 6-digit OTP code.';
+      }
+    }
+
+    if (!verified) {
       if (db.configured && dbRow && challengeId && isValidUuid(challengeId)) {
         await sbRequest('otp_challenges', {
           method: 'PATCH',
@@ -241,7 +561,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           body: { attempts: dbRow.attempts + 1 },
         });
       }
-      return sendJson(res, 401, { ok: false, error: verification.reason || 'OTP verification failed.' });
+      return sendJson(res, 401, { ok: false, error: failureReason });
     }
 
     if (challengeId) {

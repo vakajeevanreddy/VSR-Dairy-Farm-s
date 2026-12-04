@@ -29,6 +29,7 @@ export const CustomerDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     session,
+    needsSessionReauth,
     openLoginModal,
     logoutCustomer,
     updateCustomerProfile,
@@ -77,10 +78,17 @@ export const CustomerDashboardPage: React.FC = () => {
 
   const myOrders = session.isVerified
     ? orders.filter((o) => o.customerPhone === session.phone)
-    : orders;
+    : [];
   const mySubscriptions = session.isVerified
     ? subscriptions.filter((s) => s.customerPhone === session.phone)
-    : subscriptions;
+    : [];
+  const myNotifications = session.isOwnerModeUnlocked
+    ? notifications
+    : session.isVerified
+    ? notifications.filter(
+        (n) => n.recipientRole === 'CUSTOMER' && n.recipientContact === session.phone,
+      )
+    : [];
   const wishlistProducts = products.filter((p) => wishlistIds.includes(p.id));
   const recentProducts = recentlyViewedIds
     .map((id) => products.find((p) => p.id === id))
@@ -141,6 +149,11 @@ export const CustomerDashboardPage: React.FC = () => {
                     <ShieldCheck size={14} /> +91 {session.phone}
                   </span>
                   {session.email && <span>• {session.email}</span>}
+                  {needsSessionReauth && (
+                    <span style={{ color: 'var(--vsr-saffron)', fontWeight: 700 }}>
+                      • Live session expired — re-verify OTP to sync updates
+                    </span>
+                  )}
                 </>
               ) : (
                 <span>Verify your mobile number via OTP to sync orders, wishlist &amp; subscriptions.</span>
@@ -151,9 +164,16 @@ export const CustomerDashboardPage: React.FC = () => {
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {session.isVerified ? (
-            <button type="button" onClick={logoutCustomer} className="vsr-btn vsr-btn-secondary">
-              <LogOut size={15} /> Log Out
-            </button>
+            <>
+              {needsSessionReauth && (
+                <button type="button" onClick={openLoginModal} className="vsr-btn vsr-btn-primary">
+                  Re-Verify OTP
+                </button>
+              )}
+              <button type="button" onClick={logoutCustomer} className="vsr-btn vsr-btn-secondary">
+                <LogOut size={15} /> Log Out
+              </button>
+            </>
           ) : (
             <button type="button" onClick={openLoginModal} className="vsr-btn vsr-btn-primary">
               Login with Mobile OTP
@@ -591,7 +611,7 @@ export const CustomerDashboardPage: React.FC = () => {
         <div style={{ display: 'grid', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>
-              Order &amp; Delivery Alerts ({notifications.length})
+              Order &amp; Delivery Alerts ({myNotifications.length})
             </h2>
             {unreadNotificationCount > 0 && (
               <button
@@ -604,12 +624,14 @@ export const CustomerDashboardPage: React.FC = () => {
               </button>
             )}
           </div>
-          {notifications.length === 0 ? (
+          {myNotifications.length === 0 ? (
             <div className="vsr-glass-card" style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)' }}>
-              Order confirmations, dispatch notifications, and renewal reminders appear here.
+              {session.isVerified
+                ? 'Order confirmations, dispatch notifications, and renewal reminders appear here.'
+                : 'Log in with your mobile OTP to view your personal order and delivery alerts.'}
             </div>
           ) : (
-            notifications.map((n) => (
+            myNotifications.map((n) => (
               <div
                 key={n.id}
                 className="vsr-glass-card"

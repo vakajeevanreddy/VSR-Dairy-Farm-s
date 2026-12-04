@@ -35,6 +35,7 @@ import {
 } from '../types/dairy';
 import { apiRequest } from '../utils/apiClient';
 import {
+  isMobileDevice,
   notifyBrowserDelivered,
   notifyBrowserOtp,
   openUpiPayment,
@@ -84,6 +85,11 @@ export interface OtpState {
   emailInput: string;
   otpInput: string;
   otpSent: boolean;
+  isSending: boolean;
+  isVerifying: boolean;
+  resendCooldown: number;
+  deliveryMode: string;
+  deliveryChannelLabel: string;
   challengeToken: string;
   demoOtpCode: string;
   secondsRemaining: number;
@@ -104,6 +110,12 @@ export interface AdminCustomerRecord {
 interface StoreContextValue {
   isBootstrapping: boolean;
   apiConnected: boolean;
+  needsSessionReauth: boolean;
+  hasLiveAdminSession: boolean;
+  smsOtpConfigured: boolean;
+  whatsappConfigured: boolean;
+  isRefreshingOrders: boolean;
+  refreshLiveOrders: (silent?: boolean) => Promise<void>;
   themeMode: ThemeMode;
   isDarkTheme: boolean;
   cycleThemeMode: () => void;
@@ -184,6 +196,7 @@ interface StoreContextValue {
   submitUpiUtr: (orderNumber: string, utrNumber: string) => Promise<{ ok: boolean; error?: string }>;
   adminVerifyUpi: (orderNumber: string, utrNumber?: string) => Promise<{ ok: boolean; error?: string }>;
   markPaymentFailed: (orderNumber: string, reason: string) => Promise<void>;
+  switchOrderToCod: (orderNumber: string) => Promise<{ ok: boolean; error?: string }>;
   subscriptions: DairySubscription[];
   createSubscription: (params: {
     product: DairyProduct;
@@ -262,6 +275,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [customerToken, setCustomerToken] = useState<string | null>(null);
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [serverAdminConfigured, setServerAdminConfigured] = useState<boolean>(false);
+  const [smsOtpConfigured, setSmsOtpConfigured] = useState<boolean>(false);
+  const [whatsappConfigured, setWhatsappConfigured] = useState<boolean>(false);
+  const [isRefreshingOrders, setIsRefreshingOrders] = useState<boolean>(false);
 
   const [themeMode, setThemeMode] = useState<ThemeMode>(() =>
     readJson<ThemeMode>(STORAGE_KEYS.THEME, 'NIGHT'),
@@ -365,6 +381,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     emailInput: session.email,
     otpInput: '',
     otpSent: false,
+    isSending: false,
+    isVerifying: false,
+    resendCooldown: 0,
+    deliveryMode: '',
+    deliveryChannelLabel: '',
     challengeToken: '',
     demoOtpCode: '',
     secondsRemaining: 0,
@@ -378,8 +399,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     let active = true;
     const bootstrap = async () => {
       const [healthRes, authRes, catRes] = await Promise.all([
-        apiRequest<{ ok: boolean; supabaseConfigured: boolean }>('/api/health'),
-        apiRequest<{ ok: boolean; adminConfigured: boolean }>('/api/auth'),
+        apiRequest<{ ok: boolean; supabaseConfigured: boolean; smsOtpConfigured?: boolean }>('/api/health'),
+        apiRequest<{
+          ok: boolean;
+          adminConfigured: boolean;
+          smsOtpConfigured?: boolean;
+          whatsappConfigured?: boolean;
+        }>('/api/auth'),
         apiRequest<{ ok: boolean; products: Array<Record<string, unknown>>; reviews: Array<Record<string, unknown>> }>('/api/catalog'),
       ]);
 
@@ -388,8 +414,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (healthRes.ok && healthRes.data?.supabaseConfigured) {
         setApiConnected(true);
       }
+      if (healthRes.ok && typeof healthRes.data?.smsOtpConfigured === 'boolean') {
+        setSmsOtpConfigured(healthRes.data.smsOtpConfigured);
+      }
       if (authRes.ok && authRes.data) {
         setServerAdminConfigured(Boolean(authRes.data.adminConfigured));
+        if (typeof authRes.data.smsOtpConfigured === 'boolean') {
+          setSmsOtpConfigured(authRes.data.smsOtpConfigured);
+        }
+        if (typeof authRes.data.whatsappConfigured === 'boolean') {
+          setWhatsappConfigured(authRes.data.whatsappConfigured);
+        }
       }
 
       if (catRes.ok && catRes.data?.products && catRes.data.products.length > 0) {
@@ -505,11 +540,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           riderName: String(o.rider_name || VSR_CONSTANTS.DEFAULT_RIDER_NAME),
           riderPhone: String(o.rider_phone || VSR_CONSTANTS.DEFAULT_RIDER_PHONE),
           trackingCheckpoint: String(o.tracking_checkpoint || ''),
-          etaMinutes: Number(o.eta_minutes || 20),
-          distanceKm: Number(o.distance_km || 1.5),
-          deliveryProgress: Number(o.delivery_progress ?? 0.14),
-          riderLat: typeof o.rider_lat === 'number' ? o.rider_lat : undefined,
-          riderLng: typeof o.rider_lng === 'number' ? o.rider_lng : undefined,
+          etaMinutes:
+            o.eta_minutes !== null && o.eta_minutes !== undefined && o.eta_minutes !== ''
+              ? Number(o.eta_minutes)
+              : 20,
+          distanceKm:
+            o.distance_km !== null && o.distance_km !== undefined && o.distance_km !== ''
+              ? Number(o.distance_km)
+              : 1.5,
+          deliveryProgress:
+            o.delivery_progress !== null && o.delivery_progress !== undefined && o.delivery_progress !== ''
+              ? Number(o.delivery_progress)
+              : 0.14,
+          riderLat:
+            o.rider_lat !== null && o.rider_lat !== undefined && o.rider_lat !== '' && Number.isFinite(Number(o.rider_lat))
+              ? Number(o.rider_lat)
+              : undefined,
+          riderLng:
+            o.rider_lng !== null && o.rider_lng !== undefined && o.rider_lng !== '' && Number.isFinite(Number(o.rider_lng))
+              ? Number(o.rider_lng)
+              : undefined,
           cancellationReason: o.cancellation_reason ? String(o.cancellation_reason) : undefined,
           refundStatus: (String(o.refund_status || 'NONE') as Order['refundStatus']),
           utrNumber: matchingTx?.utr_number ? String(matchingTx.utr_number) : undefined,
@@ -695,17 +745,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(safeSession));
   }, [session]);
 
-  // OTP countdown
+  // OTP expiry & resend cooldown countdown
   useEffect(() => {
-    if (!otpState.otpSent || otpState.secondsRemaining <= 0) return;
+    if ((!otpState.otpSent || otpState.secondsRemaining <= 0) && otpState.resendCooldown <= 0) return;
     const id = window.setInterval(() => {
       setOtpState((prev) => ({
         ...prev,
-        secondsRemaining: Math.max(0, prev.secondsRemaining - 1),
+        secondsRemaining: prev.otpSent ? Math.max(0, prev.secondsRemaining - 1) : 0,
+        resendCooldown: Math.max(0, prev.resendCooldown - 1),
       }));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [otpState.otpSent, otpState.secondsRemaining]);
+  }, [otpState.otpSent, otpState.secondsRemaining, otpState.resendCooldown]);
 
   // Toast timer
   useEffect(() => {
@@ -716,6 +767,63 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const showToast = useCallback((msg: string) => setToastMessage(msg), []);
   const clearToast = useCallback(() => setToastMessage(null), []);
+
+  const needsSessionReauth = apiConnected && session.isVerified && !customerToken;
+  const hasLiveAdminSession = apiConnected ? Boolean(adminToken) : session.isOwnerModeUnlocked;
+
+  const refreshLiveOrders = useCallback(
+    async (silent = false) => {
+      const token = adminToken || customerToken;
+      if (!token) {
+        if (!silent) {
+          if (apiConnected) {
+            showToast('Verify your mobile OTP to refresh live orders from the server.');
+          } else {
+            showToast('Showing locally saved orders (offline preview mode).');
+          }
+        }
+        return;
+      }
+      setIsRefreshingOrders(true);
+      try {
+        await syncAuthenticatedData(token, adminToken ? 'ADMIN' : 'CUSTOMER');
+        if (!silent) showToast('Live tracking & payment status refreshed.');
+      } finally {
+        setIsRefreshingOrders(false);
+      }
+    },
+    [adminToken, customerToken, apiConnected, showToast, syncAuthenticatedData],
+  );
+
+  const requireCustomerLiveSession = useCallback(
+    (reason: string): boolean => {
+      if (!session.isVerified || (apiConnected && !customerToken)) {
+        setOtpState((prev) => ({
+          ...prev,
+          phoneInput: prev.phoneInput || session.phone,
+          nameInput: prev.nameInput || session.name,
+          emailInput: prev.emailInput || session.email,
+          errorMessage: null,
+        }));
+        setShowLoginModal(true);
+        showToast(reason);
+        return false;
+      }
+      return true;
+    },
+    [apiConnected, customerToken, session.email, session.isVerified, session.name, session.phone, showToast],
+  );
+
+  const requireAdminLiveSession = useCallback(
+    (reason: string): boolean => {
+      if (apiConnected && !adminToken) {
+        showToast(reason);
+        return false;
+      }
+      return true;
+    },
+    [adminToken, apiConnected, showToast],
+  );
 
   const pushInAppNotification = useCallback(
     (entry: Omit<AppNotification, 'id' | 'createdAtMillis' | 'isRead' | 'deliveryStatus' | 'channel'>) => {
@@ -764,12 +872,31 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const key = `${product.id}__${variant}`;
     const unitPrice = productPriceFor(product, variant);
     const label = productLabelFor(product, variant);
+
+    // Enforce combined HALF + FULL pack limit against shared product batch stock
+    const currentProductTotal = cart
+      .filter((i) => i.productId === product.id)
+      .reduce((sum, i) => sum + i.quantity, 0);
+    const remainingCapacity = Math.max(0, product.stockQty - currentProductTotal);
+    if (remainingCapacity <= 0) {
+      showToast(`Only ${product.stockQty} total ${product.name} pack(s) available in today's batch.`);
+      return false;
+    }
+    const allowedAdd = Math.min(safeQty, remainingCapacity);
+
     setCart((prev) => {
+      const prevTotal = prev
+        .filter((i) => i.productId === product.id)
+        .reduce((sum, i) => sum + i.quantity, 0);
+      const room = Math.max(0, product.stockQty - prevTotal);
+      if (room <= 0) return prev;
+      const toAdd = Math.min(safeQty, room);
       const existing = prev.find((i) => i.key === key);
       if (existing) {
-        const nextQty = Math.min(product.stockQty, existing.quantity + safeQty);
         return prev.map((i) =>
-          i.key === key ? { ...i, quantity: nextQty, unitPriceInr: unitPrice, variantLabel: label } : i,
+          i.key === key
+            ? { ...i, quantity: existing.quantity + toAdd, unitPriceInr: unitPrice, variantLabel: label }
+            : i,
         );
       }
       return [
@@ -781,12 +908,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           variantType: variant,
           variantLabel: label,
           unitPriceInr: unitPrice,
-          quantity: Math.min(product.stockQty, safeQty),
+          quantity: toAdd,
           imageUrl: product.imageUrl,
         },
       ];
     });
-    showToast(`Added ${product.name} (${label}) to cart.`);
+    if (allowedAdd < safeQty) {
+      showToast(`Added ${allowedAdd} pack(s) — today's ${product.name} batch limit (${product.stockQty}) reached.`);
+    } else {
+      showToast(`Added ${product.name} (${label}) to cart.`);
+    }
     if (openDrawer) setIsCartDrawerOpen(true);
     return true;
   };
@@ -796,17 +927,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       removeCartItem(key);
       return;
     }
+    const targetItem = cart.find((item) => item.key === key);
+    if (!targetItem) return;
+    const prod = products.find((p) => p.id === targetItem.productId);
+    const maxStock = prod?.stockQty ?? 99;
+    const otherVariantQty = cart
+      .filter((i) => i.productId === targetItem.productId && i.key !== key)
+      .reduce((sum, i) => sum + i.quantity, 0);
+    const allowedForLine = Math.max(0, maxStock - otherVariantQty);
+    if (qty > allowedForLine) {
+      showToast(
+        otherVariantQty > 0
+          ? `Only ${maxStock} total packs available (${otherVariantQty} already in another size).`
+          : `Only ${maxStock} packs available in today's batch.`,
+      );
+      return;
+    }
     setCart((prev) =>
-      prev.map((item) => {
-        if (item.key !== key) return item;
-        const prod = products.find((p) => p.id === item.productId);
-        const maxStock = prod?.stockQty ?? 99;
-        if (qty > maxStock) {
-          showToast(`Only ${maxStock} packs available in today's batch.`);
-          return item;
-        }
-        return { ...item, quantity: qty };
-      }),
+      prev.map((item) => (item.key === key ? { ...item, quantity: qty } : item)),
     );
   };
 
@@ -878,9 +1016,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     title: string;
     comment: string;
   }): Promise<boolean> => {
-    if (!session.isVerified) {
-      openLoginModal();
-      showToast('Please verify your mobile number to post a review.');
+    if (
+      !requireCustomerLiveSession(
+        needsSessionReauth
+          ? 'Please re-verify your mobile OTP to publish a review.'
+          : 'Please verify your mobile number to post a review.',
+      )
+    ) {
       return false;
     }
     if (!params.comment.trim()) {
@@ -927,18 +1069,30 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const updateCustomerProfile = async (name: string, email: string) => {
-    setSession((prev) => ({ ...prev, name: name.trim(), email: email.trim() }));
+    if (apiConnected && session.isVerified && !customerToken) {
+      requireCustomerLiveSession('Please re-verify your mobile OTP to save profile changes.');
+      return;
+    }
     if (customerToken) {
-      await apiRequest('/api/customer', {
+      const res = await apiRequest('/api/customer', {
         method: 'POST',
         token: customerToken,
         body: { action: 'update_profile', fullName: name.trim(), email: email.trim() },
       });
+      if (!res.fallback && !res.ok) {
+        showToast(res.error || 'Could not save profile changes.');
+        return;
+      }
     }
+    setSession((prev) => ({ ...prev, name: name.trim(), email: email.trim() }));
     showToast('Profile details saved.');
   };
 
   const saveAddress = async (addr: Omit<CustomerAddress, 'id'>) => {
+    if (apiConnected && (!session.isVerified || !customerToken)) {
+      requireCustomerLiveSession('Please verify your mobile OTP to save a delivery address.');
+      return;
+    }
     let createdId = `addr-${Date.now()}`;
     if (customerToken) {
       const res = await apiRequest<{ address?: { id?: string } }>('/api/customer', {
@@ -946,6 +1100,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         token: customerToken,
         body: { action: 'save_address', ...addr },
       });
+      if (!res.fallback && !res.ok) {
+        showToast(res.error || 'Could not save address.');
+        return;
+      }
       if (res.ok && res.data?.address?.id) {
         createdId = res.data.address.id;
       }
@@ -968,14 +1126,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const deleteAddress = async (id: string) => {
-    setSavedAddresses((prev) => prev.filter((a) => a.id !== id));
+    if (apiConnected && (!session.isVerified || !customerToken)) {
+      requireCustomerLiveSession('Please re-verify your mobile OTP to delete an address.');
+      return;
+    }
     if (customerToken) {
-      await apiRequest('/api/customer', {
+      const res = await apiRequest('/api/customer', {
         method: 'POST',
         token: customerToken,
         body: { action: 'delete_address', addressId: id },
       });
+      if (!res.fallback && !res.ok) {
+        showToast(res.error || 'Could not delete address.');
+        return;
+      }
     }
+    setSavedAddresses((prev) => prev.filter((a) => a.id !== id));
     showToast('Saved address removed.');
   };
 
@@ -1000,7 +1166,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const openLoginModal = () => {
-    setOtpState((prev) => ({ ...prev, errorMessage: null }));
+    setOtpState((prev) => ({
+      ...prev,
+      phoneInput: prev.phoneInput || session.phone,
+      nameInput: prev.nameInput || session.name,
+      emailInput: prev.emailInput || session.email,
+      errorMessage: null,
+    }));
     setShowLoginModal(true);
   };
 
@@ -1020,10 +1192,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ...prev,
           phoneInput: norm,
           otpSent: false,
+          deliveryMode: '',
+          deliveryChannelLabel: '',
           challengeToken: '',
           demoOtpCode: '',
           otpInput: '',
           secondsRemaining: 0,
+          resendCooldown: 0,
           attemptsLeft: 5,
           errorMessage: null,
           statusMessage: null,
@@ -1055,6 +1230,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const sendMobileOtp = async () => {
+    if (otpState.isSending) return;
+    if (otpState.otpSent && otpState.resendCooldown > 0) {
+      setOtpState((prev) => ({
+        ...prev,
+        errorMessage: `Please wait ${prev.resendCooldown}s before requesting another OTP.`,
+      }));
+      return;
+    }
     if (!isValidIndianMobile(otpState.phoneInput)) {
       setOtpState((prev) => ({
         ...prev,
@@ -1063,68 +1246,102 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return;
     }
     const cleanPhone = normalizeIndianMobile(otpState.phoneInput);
-    const res = await apiRequest<{
-      ok: boolean;
-      challengeToken?: string;
-      expiresInSeconds?: number;
-      deliveryMode?: string;
-      previewOtp?: string;
-    }>('/api/auth', {
-      method: 'POST',
-      body: { action: 'customer_send_otp', phone: cleanPhone },
-    });
+    const cleanEmail = otpState.emailInput.trim();
+    setOtpState((prev) => ({ ...prev, isSending: true, errorMessage: null }));
 
-    if (!res.fallback) {
-      if (!res.ok || !res.data?.challengeToken) {
+    try {
+      const res = await apiRequest<{
+        ok: boolean;
+        challengeToken?: string;
+        expiresInSeconds?: number;
+        deliveryMode?: string;
+        deliveryChannelLabel?: string;
+        deliveryNote?: string;
+        previewOtp?: string;
+      }>('/api/auth', {
+        method: 'POST',
+        body: {
+          action: 'customer_send_otp',
+          phone: cleanPhone,
+          ...(cleanEmail ? { email: cleanEmail } : {}),
+        },
+      });
+
+      if (!res.fallback) {
+        if (!res.ok || !res.data?.challengeToken) {
+          setOtpState((prev) => ({
+            ...prev,
+            isSending: false,
+            errorMessage: res.error || 'Could not send OTP right now. Please try again shortly.',
+          }));
+          return;
+        }
+        const previewCode = res.data.previewOtp || '';
+        const mode = res.data.deliveryMode || (previewCode ? 'PREVIEW_FALLBACK' : 'LIVE_SMS');
+        const channelLabel =
+          res.data.deliveryChannelLabel || (previewCode ? 'On-Screen Preview OTP' : 'Mobile OTP');
+        const note =
+          res.data.deliveryNote ||
+          (previewCode
+            ? `No live SMS/WhatsApp provider responded — use OTP ${previewCode} shown above or configure an SMS gateway.`
+            : `Verification OTP dispatched via ${channelLabel} to +91 ${cleanPhone}.`);
+
         setOtpState((prev) => ({
           ...prev,
-          errorMessage: res.error || 'Could not send OTP right now. Please try again shortly.',
+          phoneInput: cleanPhone,
+          otpSent: true,
+          isSending: false,
+          resendCooldown: 30,
+          deliveryMode: mode,
+          deliveryChannelLabel: channelLabel,
+          challengeToken: res.data?.challengeToken || '',
+          demoOtpCode: previewCode,
+          otpInput: '',
+          secondsRemaining: res.data?.expiresInSeconds || 180,
+          attemptsLeft: 5,
+          errorMessage: null,
+          statusMessage: note,
         }));
+        if (previewCode) {
+          showToast(`Preview OTP ${previewCode} ready for +91 ${cleanPhone}.`);
+          void notifyBrowserOtp(cleanPhone, previewCode);
+        } else {
+          showToast(`Verification OTP sent via ${channelLabel} to +91 ${cleanPhone}.`);
+        }
         return;
       }
-      const previewCode = res.data.previewOtp || '';
+
+      // Fallback when API backend is absent in static offline preview
+      const code = generateSixDigitOtp();
       setOtpState((prev) => ({
         ...prev,
         phoneInput: cleanPhone,
         otpSent: true,
-        challengeToken: res.data?.challengeToken || '',
-        demoOtpCode: previewCode,
+        isSending: false,
+        resendCooldown: 20,
+        deliveryMode: 'OFFLINE_PREVIEW',
+        deliveryChannelLabel: 'Offline Preview Mode',
+        challengeToken: '',
+        demoOtpCode: code,
         otpInput: '',
-        secondsRemaining: res.data?.expiresInSeconds || 180,
+        secondsRemaining: 180,
         attemptsLeft: 5,
         errorMessage: null,
-        statusMessage: previewCode
-          ? `OTP ${previewCode} issued for +91 ${cleanPhone}. Use Browser Notification, SMS, WhatsApp, or Auto-Fill.`
-          : `Verification OTP dispatched via WhatsApp to +91 ${cleanPhone}.`,
+        statusMessage: `Offline preview mode — backend API unreachable. Use OTP ${code} to continue locally.`,
       }));
-      if (previewCode) {
-        showToast(`Verification OTP ${previewCode} sent for +91 ${cleanPhone}.`);
-        void notifyBrowserOtp(cleanPhone, previewCode);
-      } else {
-        showToast(`Verification OTP sent via WhatsApp to +91 ${cleanPhone}.`);
-      }
-      return;
+      showToast(`Preview OTP ${code} ready for +91 ${cleanPhone}.`);
+      void notifyBrowserOtp(cleanPhone, code);
+    } catch {
+      setOtpState((prev) => ({
+        ...prev,
+        isSending: false,
+        errorMessage: 'Network error while sending OTP. Please check your connection and retry.',
+      }));
     }
-
-    // Fallback when API backend is absent in static offline preview
-    const code = generateSixDigitOtp();
-    setOtpState((prev) => ({
-      ...prev,
-      phoneInput: cleanPhone,
-      otpSent: true,
-      challengeToken: '',
-      demoOtpCode: code,
-      otpInput: '',
-      secondsRemaining: 120,
-      attemptsLeft: 5,
-      errorMessage: null,
-      statusMessage: `Offline Preview OTP ${code} ready for +91 ${cleanPhone}.`,
-    }));
-    showToast(`Verification OTP ${code} ready for +91 ${cleanPhone}.`);
-    void notifyBrowserOtp(cleanPhone, code);
   };
 
   const verifyMobileOtp = async (): Promise<boolean> => {
+    if (otpState.isVerifying) return false;
     if (!otpState.otpSent) {
       setOtpState((prev) => ({ ...prev, errorMessage: 'Click Send Mobile OTP first.' }));
       return false;
@@ -1150,75 +1367,107 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const cleanName = otpState.nameInput.trim();
     const cleanEmail = otpState.emailInput.trim();
 
-    if (otpState.challengeToken) {
-      const authRes = await apiRequest<{ ok: boolean; token?: string }>('/api/auth', {
-        method: 'POST',
-        body: {
-          action: 'customer_verify_otp',
-          phone: cleanPhone,
-          otpCode: entered,
-          challengeToken: otpState.challengeToken,
-          name: cleanName || session.name,
-          email: cleanEmail || session.email,
-        },
-      });
-      if (!authRes.fallback) {
-        if (!authRes.ok || !authRes.data?.token) {
-          const nextAttempts = Math.max(0, otpState.attemptsLeft - 1);
-          setOtpState((prev) => ({
-            ...prev,
-            attemptsLeft: nextAttempts,
-            errorMessage: authRes.error || 'Incorrect or expired OTP.',
-          }));
-          return false;
+    setOtpState((prev) => ({ ...prev, isVerifying: true, errorMessage: null }));
+    try {
+      if (otpState.challengeToken) {
+        const authRes = await apiRequest<{ ok: boolean; token?: string }>('/api/auth', {
+          method: 'POST',
+          body: {
+            action: 'customer_verify_otp',
+            phone: cleanPhone,
+            otpCode: entered,
+            challengeToken: otpState.challengeToken,
+            name: cleanName || session.name,
+            email: cleanEmail || session.email,
+          },
+        });
+        if (!authRes.fallback) {
+          if (!authRes.ok || !authRes.data?.token) {
+            const nextAttempts = Math.max(0, otpState.attemptsLeft - 1);
+            setOtpState((prev) => ({
+              ...prev,
+              isVerifying: false,
+              attemptsLeft: nextAttempts,
+              errorMessage: authRes.error || 'Incorrect or expired OTP.',
+            }));
+            return false;
+          }
+          setCustomerToken(authRes.data.token);
+          void syncAuthenticatedData(authRes.data.token, 'CUSTOMER');
         }
-        setCustomerToken(authRes.data.token);
-        void syncAuthenticatedData(authRes.data.token, 'CUSTOMER');
+      } else if (entered !== otpState.demoOtpCode) {
+        const nextAttempts = Math.max(0, otpState.attemptsLeft - 1);
+        setOtpState((prev) => ({
+          ...prev,
+          isVerifying: false,
+          attemptsLeft: nextAttempts,
+          errorMessage: `Incorrect OTP. ${nextAttempts} attempts remaining.`,
+        }));
+        return false;
       }
-    } else if (entered !== otpState.demoOtpCode) {
-      const nextAttempts = otpState.attemptsLeft - 1;
+
+      setSession((prev) => ({
+        ...prev,
+        isVerified: true,
+        phone: cleanPhone,
+        name: cleanName || prev.name,
+        email: cleanEmail || prev.email,
+      }));
+      setShowLoginModal(false);
+      setOtpState({
+        phoneInput: cleanPhone,
+        nameInput: cleanName,
+        emailInput: cleanEmail,
+        otpInput: '',
+        otpSent: false,
+        isSending: false,
+        isVerifying: false,
+        resendCooldown: 0,
+        deliveryMode: '',
+        deliveryChannelLabel: '',
+        challengeToken: '',
+        demoOtpCode: '',
+        secondsRemaining: 0,
+        attemptsLeft: 5,
+        errorMessage: null,
+        statusMessage: null,
+      });
+      showToast(`Mobile +91 ${cleanPhone} verified!`);
+      return true;
+    } catch {
       setOtpState((prev) => ({
         ...prev,
-        attemptsLeft: nextAttempts,
-        errorMessage: `Incorrect OTP. ${nextAttempts} attempts remaining.`,
+        isVerifying: false,
+        errorMessage: 'Network error while verifying OTP. Please retry.',
       }));
       return false;
     }
-
-    setSession((prev) => ({
-      ...prev,
-      isVerified: true,
-      phone: cleanPhone,
-      name: cleanName || prev.name,
-      email: cleanEmail || prev.email,
-    }));
-    setShowLoginModal(false);
-    setOtpState({
-      phoneInput: cleanPhone,
-      nameInput: cleanName,
-      emailInput: cleanEmail,
-      otpInput: '',
-      otpSent: false,
-      challengeToken: '',
-      demoOtpCode: '',
-      secondsRemaining: 0,
-      attemptsLeft: 5,
-      errorMessage: null,
-      statusMessage: null,
-    });
-    showToast(`Mobile +91 ${cleanPhone} verified!`);
-    return true;
   };
 
   const logoutCustomer = () => {
     setCustomerToken(null);
     setSession((prev) => ({ ...prev, isVerified: false, phone: '', email: '' }));
+    if (!session.isOwnerModeUnlocked) {
+      setOrders([]);
+      setPaymentTransactions([]);
+      setRefundRequests([]);
+      setSubscriptions([]);
+      setSavedAddresses([]);
+      setWishlistIds([]);
+      setNotifications((prev) => prev.filter((n) => n.recipientRole !== 'CUSTOMER'));
+      setActiveOrderNumber(null);
+    }
     setOtpState({
       phoneInput: '',
       nameInput: '',
       emailInput: '',
       otpInput: '',
       otpSent: false,
+      isSending: false,
+      isVerifying: false,
+      resendCooldown: 0,
+      deliveryMode: '',
+      deliveryChannelLabel: '',
       challengeToken: '',
       demoOtpCode: '',
       secondsRemaining: 0,
@@ -1243,9 +1492,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       showToast('Your cart is empty.');
       return null;
     }
-    if (!session.isVerified) {
-      setShowLoginModal(true);
-      showToast('Please verify your mobile number via OTP first.');
+    if (
+      !requireCustomerLiveSession(
+        needsSessionReauth
+          ? 'Your login session refreshed — re-verify OTP to place your live order.'
+          : 'Please verify your mobile number via OTP first.',
+      )
+    ) {
       return null;
     }
     if (!params.customerName.trim() || !params.houseNo.trim()) {
@@ -1260,9 +1513,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return null;
     }
 
-    // Duplicate-order prevention idempotency key per cart snapshot
-    const cartSig = cart.map((c) => `${c.productId}:${c.variantType}:${c.quantity}`).join('|');
-    const idemKey = `idem_${session.phone}_${params.pinCode}_${cartSig}_${Math.floor(Date.now() / 15000)}`;
+    // Compact alphanumeric idempotency key (safe for multi-item carts under backend 90-char regex)
+    const cartSig = cart
+      .map((c) => `${c.productId}:${c.variantType}:${c.quantity}`)
+      .sort()
+      .join(',');
+    const sigHash = (await sha256Hex(cartSig)).replace(/[^a-zA-Z0-9]/g, '').slice(0, 12) || 'basket';
+    const idemKey = `idem_${session.phone}_${params.pinCode}_${sigHash}_${Math.floor(Date.now() / 15000)}`;
     if (lastSubmittedIdempotencyRef.current === idemKey) {
       showToast('Order already submitted for this basket.');
       return orders[0] ?? null;
@@ -1279,12 +1536,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       let orderNumber = '';
       let receiptNumber = '';
+      let serverOrderRow: Record<string, unknown> | null = null;
 
       if (customerToken) {
         const apiRes = await apiRequest<{
           ok: boolean;
+          order?: Record<string, unknown> | null;
           orderNumber?: string;
           receiptNumber?: string;
+          totalInr?: number;
         }>('/api/orders', {
           method: 'POST',
           token: customerToken,
@@ -1312,8 +1572,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (apiRes.ok && apiRes.data?.orderNumber) {
           orderNumber = apiRes.data.orderNumber;
           receiptNumber = apiRes.data.receiptNumber || '';
+          serverOrderRow = apiRes.data.order ?? null;
         }
       }
+
+      const finalSubtotal =
+        serverOrderRow?.subtotal_inr !== undefined ? Number(serverOrderRow.subtotal_inr) : breakdown.subtotalInr;
+      const finalDiscount =
+        serverOrderRow?.discount_inr !== undefined ? Number(serverOrderRow.discount_inr) : breakdown.discountInr;
+      const finalDeliveryFee =
+        serverOrderRow?.delivery_fee_inr !== undefined
+          ? Number(serverOrderRow.delivery_fee_inr)
+          : breakdown.deliveryFeeInr;
+      const finalTotal =
+        serverOrderRow?.total_inr !== undefined ? Number(serverOrderRow.total_inr) : breakdown.totalInr;
+      const finalCoupon =
+        serverOrderRow?.coupon_code !== undefined ? String(serverOrderRow.coupon_code || '') : breakdown.appliedCoupon;
 
       const now = Date.now();
       const d = new Date(now);
@@ -1343,11 +1617,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         paymentMethod: paymentLabel,
         paymentStatus,
         orderStatus: 'PLACED',
-        couponCode: breakdown.appliedCoupon,
-        subtotalInr: breakdown.subtotalInr,
-        discountInr: breakdown.discountInr,
-        deliveryFeeInr: breakdown.deliveryFeeInr,
-        totalInr: breakdown.totalInr,
+        couponCode: finalCoupon,
+        subtotalInr: finalSubtotal,
+        discountInr: finalDiscount,
+        deliveryFeeInr: finalDeliveryFee,
+        totalInr: finalTotal,
         items: cart.map((item) => ({
           productId: item.productId,
           productName: item.productName,
@@ -1380,7 +1654,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         customerPhone: session.phone,
         idempotencyKey: `pay_${idemKey}`,
         method: params.paymentMethod,
-        amountInr: breakdown.totalInr,
+        amountInr: finalTotal,
         status: 'PENDING',
         receiptNumber,
         signatureVerified: false,
@@ -1412,7 +1686,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setOrders((prev) => [order, ...prev]);
       setPaymentTransactions((prev) => [tx, ...prev]);
       setActiveOrderNumber(order.orderNumber);
-      setInvoiceOrder(order);
+      // For UPI orders, keep Track page payment/UTR panel unobstructed instead of popping invoice modal over it
+      if (params.paymentMethod === 'COD') {
+        setInvoiceOrder(order);
+      }
       setSession((prev) => ({
         ...prev,
         name: params.customerName.trim(),
@@ -1431,13 +1708,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         recipientContact: session.phone,
         eventType: 'ORDER_CONFIRMED',
         title: `Order ${orderNumber} Confirmed`,
-        message: `Your fresh dairy order of ₹${breakdown.totalInr} (${paymentLabel}) is queued for delivery (${zone.deliveryWindow}).`,
+        message: `Your fresh dairy order of ₹${finalTotal} (${paymentLabel}) is queued for delivery (${zone.deliveryWindow}).`,
       });
 
-      showToast(`Order ${order.orderNumber} placed! Branded invoice ready.`);
-
       if (params.paymentMethod === 'UPI') {
-        openUpiPayment(order.totalInr, order.orderNumber);
+        showToast(
+          isMobileDevice()
+            ? `Order ${order.orderNumber} placed! Complete UPI payment and enter your 12-digit UTR.`
+            : `Order ${order.orderNumber} placed! Pay ₹${finalTotal} to ${VSR_CONSTANTS.UPI_ID} & enter your UTR below.`,
+        );
+        if (isMobileDevice()) {
+          openUpiPayment(order.totalInr, order.orderNumber);
+        }
+      } else {
+        showToast(`Order ${order.orderNumber} placed! Branded invoice ready.`);
       }
 
       return order;
@@ -1450,6 +1734,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     orderNumber: string,
     rawUtr: string,
   ): Promise<{ ok: boolean; error?: string }> => {
+    if (apiConnected && !customerToken && !adminToken) {
+      requireCustomerLiveSession('Please re-verify your mobile OTP to submit a UPI reference.');
+      return { ok: false, error: 'Mobile OTP session required. Please verify OTP and retry.' };
+    }
     const utr = rawUtr.trim().toUpperCase();
     if (!/^[A-Z0-9]{10,22}$/.test(utr)) {
       return { ok: false, error: 'Enter a valid 10–22 character UPI Reference / UTR ID.' };
@@ -1474,32 +1762,61 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (res.data?.status === 'VERIFIED') finalStatus = 'VERIFIED';
     }
 
-    setPaymentTransactions((prev) =>
-      prev.map((t) =>
-        t.orderNumber === orderNumber
-          ? {
-              ...t,
-              utrNumber: utr,
-              status: finalStatus,
-              signatureVerified: finalStatus === 'VERIFIED',
-              failureReason: '',
-              verifiedAtMillis: finalStatus === 'VERIFIED' ? Date.now() : undefined,
-            }
-          : t,
-      ),
-    );
+    const matchedOrder = orders.find((o) => o.orderNumber === orderNumber);
+    setPaymentTransactions((prev) => {
+      const exists = prev.some((t) => t.orderNumber === orderNumber);
+      if (exists) {
+        return prev.map((t) =>
+          t.orderNumber === orderNumber
+            ? {
+                ...t,
+                utrNumber: utr,
+                status: finalStatus,
+                signatureVerified: finalStatus === 'VERIFIED',
+                failureReason: '',
+                verifiedAtMillis: finalStatus === 'VERIFIED' ? Date.now() : undefined,
+              }
+            : t,
+        );
+      }
+      return [
+        {
+          id: `tx-${Date.now()}`,
+          orderNumber,
+          customerPhone: matchedOrder?.customerPhone || session.phone,
+          idempotencyKey: `pay_${orderNumber}`,
+          method: 'UPI',
+          amountInr: matchedOrder?.totalInr || 0,
+          utrNumber: utr,
+          status: finalStatus,
+          receiptNumber: matchedOrder?.receiptNumber || '',
+          signatureVerified: finalStatus === 'VERIFIED',
+          failureReason: '',
+          verifiedAtMillis: finalStatus === 'VERIFIED' ? Date.now() : undefined,
+          createdAtMillis: Date.now(),
+        },
+        ...prev,
+      ];
+    });
     setOrders((prev) =>
       prev.map((o) =>
         o.orderNumber === orderNumber
           ? {
               ...o,
               utrNumber: utr,
-              paymentStatus: `UTR Submitted (${utr} • Awaiting Check)`,
+              paymentStatus:
+                finalStatus === 'VERIFIED'
+                  ? `Paid via UPI (Verified • ${utr})`
+                  : `UTR Submitted (${utr} • Awaiting Check)`,
             }
           : o,
       ),
     );
-    showToast(`UPI Reference ${utr} submitted for ${orderNumber}. Owner will confirm shortly.`);
+    showToast(
+      finalStatus === 'VERIFIED'
+        ? `UPI payment verified for ${orderNumber} (UTR ${utr}).`
+        : `UPI Reference ${utr} submitted for ${orderNumber}. Owner will confirm shortly.`,
+    );
     return { ok: true };
   };
 
@@ -1507,10 +1824,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     orderNumber: string,
     rawUtr?: string,
   ): Promise<{ ok: boolean; error?: string }> => {
+    if (!requireAdminLiveSession('Unlock Owner Admin Console to verify UPI payments.')) {
+      return { ok: false, error: 'Admin authentication required.' };
+    }
     const existingTx = paymentTransactions.find((t) => t.orderNumber === orderNumber);
     const utr = (rawUtr || existingTx?.utrNumber || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{10,22}$/.test(utr)) {
       return { ok: false, error: 'A valid 10–22 character UTR is required before confirming UPI credit.' };
+    }
+    const dupTx = paymentTransactions.find(
+      (t) => t.utrNumber === utr && t.orderNumber !== orderNumber,
+    );
+    if (dupTx) {
+      return { ok: false, error: `UTR ${utr} is already linked to ${dupTx.orderNumber}.` };
     }
 
     if (adminToken) {
@@ -1524,20 +1850,42 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
 
-    setPaymentTransactions((prev) =>
-      prev.map((t) =>
-        t.orderNumber === orderNumber
-          ? {
-              ...t,
-              utrNumber: utr,
-              status: 'VERIFIED',
-              signatureVerified: true,
-              failureReason: '',
-              verifiedAtMillis: Date.now(),
-            }
-          : t,
-      ),
-    );
+    const matchedOrder = orders.find((o) => o.orderNumber === orderNumber);
+    setPaymentTransactions((prev) => {
+      const exists = prev.some((t) => t.orderNumber === orderNumber);
+      if (exists) {
+        return prev.map((t) =>
+          t.orderNumber === orderNumber
+            ? {
+                ...t,
+                utrNumber: utr,
+                status: 'VERIFIED',
+                signatureVerified: true,
+                failureReason: '',
+                verifiedAtMillis: Date.now(),
+              }
+            : t,
+        );
+      }
+      return [
+        {
+          id: `tx-${Date.now()}`,
+          orderNumber,
+          customerPhone: matchedOrder?.customerPhone || '',
+          idempotencyKey: `pay_${orderNumber}`,
+          method: 'UPI',
+          amountInr: matchedOrder?.totalInr || 0,
+          utrNumber: utr,
+          status: 'VERIFIED',
+          receiptNumber: matchedOrder?.receiptNumber || '',
+          signatureVerified: true,
+          failureReason: '',
+          verifiedAtMillis: Date.now(),
+          createdAtMillis: Date.now(),
+        },
+        ...prev,
+      ];
+    });
     setOrders((prev) =>
       prev.map((o) =>
         o.orderNumber === orderNumber
@@ -1550,18 +1898,48 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const markPaymentFailed = async (orderNumber: string, reason: string) => {
+    if (apiConnected && !customerToken && !adminToken) {
+      requireCustomerLiveSession('Please re-verify your mobile OTP to report a failed payment.');
+      return;
+    }
     if (customerToken || adminToken) {
-      await apiRequest('/api/payments', {
+      const res = await apiRequest('/api/payments', {
         method: 'POST',
         token: adminToken || customerToken,
         body: { action: 'mark_failed', orderNumber, failureReason: reason },
       });
+      if (!res.fallback && !res.ok) {
+        showToast(res.error || 'Could not update payment status.');
+        return;
+      }
     }
-    setPaymentTransactions((prev) =>
-      prev.map((t) =>
-        t.orderNumber === orderNumber ? { ...t, status: 'FAILED', failureReason: reason } : t,
-      ),
-    );
+    const matchedOrder = orders.find((o) => o.orderNumber === orderNumber);
+    setPaymentTransactions((prev) => {
+      const exists = prev.some((t) => t.orderNumber === orderNumber);
+      if (exists) {
+        return prev.map((t) =>
+          t.orderNumber === orderNumber
+            ? { ...t, status: 'FAILED', failureReason: reason, signatureVerified: false, verifiedAtMillis: undefined }
+            : t,
+        );
+      }
+      return [
+        {
+          id: `tx-${Date.now()}`,
+          orderNumber,
+          customerPhone: matchedOrder?.customerPhone || session.phone,
+          idempotencyKey: `pay_${orderNumber}`,
+          method: 'UPI',
+          amountInr: matchedOrder?.totalInr || 0,
+          status: 'FAILED',
+          receiptNumber: matchedOrder?.receiptNumber || '',
+          signatureVerified: false,
+          failureReason: reason,
+          createdAtMillis: Date.now(),
+        },
+        ...prev,
+      ];
+    });
     setOrders((prev) =>
       prev.map((o) =>
         o.orderNumber === orderNumber
@@ -1572,7 +1950,78 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showToast('Payment marked failed — retry via UPI or switch to COD.');
   };
 
+  const switchOrderToCod = async (orderNumber: string): Promise<{ ok: boolean; error?: string }> => {
+    if (apiConnected && !customerToken && !adminToken) {
+      requireCustomerLiveSession('Please re-verify your mobile OTP to switch payment to Cash on Delivery.');
+      return { ok: false, error: 'Mobile OTP session required.' };
+    }
+    const targetOrder = orders.find((o) => o.orderNumber === orderNumber);
+    const targetTx = paymentTransactions.find((t) => t.orderNumber === orderNumber);
+    if (!targetOrder) return { ok: false, error: 'Order not found.' };
+    if (targetTx?.status === 'VERIFIED' || targetOrder.paymentStatus.includes('Verified')) {
+      return { ok: false, error: 'Already verified UPI payment cannot be switched to COD.' };
+    }
+    if (targetOrder.orderStatus === 'DELIVERED' || targetOrder.orderStatus === 'CANCELLED') {
+      return { ok: false, error: 'Payment method cannot be changed for delivered or cancelled orders.' };
+    }
+
+    if (customerToken || adminToken) {
+      const res = await apiRequest('/api/payments', {
+        method: 'POST',
+        token: adminToken || customerToken,
+        body: { action: 'switch_to_cod', orderNumber },
+      });
+      if (!res.fallback && !res.ok) {
+        const msg = res.error || 'Could not switch payment to Cash on Delivery.';
+        showToast(msg);
+        return { ok: false, error: msg };
+      }
+    }
+
+    setPaymentTransactions((prev) =>
+      prev.map((t) =>
+        t.orderNumber === orderNumber
+          ? {
+              ...t,
+              method: 'COD',
+              status: 'PENDING',
+              utrNumber: undefined,
+              failureReason: '',
+              signatureVerified: false,
+              verifiedAtMillis: undefined,
+            }
+          : t,
+      ),
+    );
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.orderNumber === orderNumber
+          ? {
+              ...o,
+              paymentMethod: 'Cash on Delivery',
+              paymentStatus: 'Pay on Delivery (Cash / UPI QR)',
+              utrNumber: undefined,
+              timeline: [
+                ...o.timeline,
+                {
+                  status: o.orderStatus,
+                  timestampMillis: Date.now(),
+                  note: 'Payment method switched from UPI to Cash on Delivery',
+                },
+              ],
+            }
+          : o,
+      ),
+    );
+    showToast(`Order ${orderNumber} switched to Cash on Delivery.`);
+    return { ok: true };
+  };
+
   const requestOrderCancellation = async (orderNumber: string, reason: string): Promise<boolean> => {
+    if (apiConnected && !customerToken && !adminToken) {
+      requireCustomerLiveSession('Please re-verify your mobile OTP to cancel this order.');
+      return false;
+    }
     const cleanReason = reason.trim() || 'Customer requested cancellation';
     const target = orders.find((o) => o.orderNumber === orderNumber);
     if (!target || target.orderStatus === 'DELIVERED' || target.orderStatus === 'CANCELLED') {
@@ -1596,8 +2045,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const needsRefund =
       targetTx?.status === 'VERIFIED' ||
       target.paymentStatus === 'Paid / Settled' ||
-      target.paymentStatus.startsWith('Paid via UPI (Verified)');
+      target.paymentStatus.startsWith('Paid via UPI (Verified');
     const nextRefundStatus = needsRefund ? 'REQUESTED' : 'NONE';
+
+    // Restore local batch stock for cancelled items
+    setProducts((prev) =>
+      prev.map((prod) => {
+        const restoreQty = target.items
+          .filter((it) => it.productId === prod.id)
+          .reduce((sum, it) => sum + it.quantity, 0);
+        if (restoreQty <= 0) return prod;
+        return { ...prod, stockQty: prod.stockQty + restoreQty };
+      }),
+    );
 
     setOrders((prev) =>
       prev.map((o) =>
@@ -1607,6 +2067,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               orderStatus: 'CANCELLED',
               cancellationReason: cleanReason,
               refundStatus: nextRefundStatus,
+              trackingCheckpoint: 'Order cancelled',
+              etaMinutes: 0,
+              distanceKm: 0,
               deliveryProgress: 0,
               timeline: [
                 ...o.timeline,
@@ -1655,12 +2118,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     decision: 'APPROVED' | 'PROCESSED' | 'REJECTED',
     adminNote: string,
   ) => {
+    if (!requireAdminLiveSession('Unlock Owner Admin Console to decide refund requests.')) {
+      return;
+    }
     if (adminToken) {
-      await apiRequest('/api/orders', {
+      const res = await apiRequest('/api/orders', {
         method: 'PATCH',
         token: adminToken,
         body: { action: 'decide_refund', orderNumber, decision, adminNote },
       });
+      if (!res.fallback && !res.ok) {
+        showToast(res.error || 'Could not update refund request.');
+        return;
+      }
     }
     setRefundRequests((prev) =>
       prev.map((r) => (r.orderNumber === orderNumber ? { ...r, status: decision, adminNote } : r)),
@@ -1696,9 +2166,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     streetLocality: string;
     pinCode: string;
   }): Promise<DairySubscription | null> => {
-    if (!session.isVerified) {
-      openLoginModal();
-      showToast('Please verify your mobile number via OTP to start a dairy subscription.');
+    if (
+      !requireCustomerLiveSession(
+        needsSessionReauth
+          ? 'Please re-verify your mobile OTP to activate a live dairy subscription.'
+          : 'Please verify your mobile number via OTP to start a dairy subscription.',
+      )
+    ) {
       return null;
     }
     if (!params.houseNo.trim() || !findZoneByPinOrArea(params.pinCode, params.streetLocality)) {
@@ -1706,8 +2180,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return null;
     }
 
+    let serverSub: Record<string, unknown> | null = null;
     if (customerToken) {
-      const apiRes = await apiRequest('/api/subscriptions', {
+      const apiRes = await apiRequest<{
+        ok: boolean;
+        subscription?: Record<string, unknown>;
+      }>('/api/subscriptions', {
         method: 'POST',
         token: customerToken,
         body: {
@@ -1727,24 +2205,31 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         showToast(apiRes.error || 'Could not create subscription.');
         return null;
       }
+      serverSub = apiRes.data?.subscription ?? null;
     }
 
-    const startDt = new Date(params.startDate);
+    const startDt = new Date(`${params.startDate}T00:00:00Z`);
     const renewalDays = params.frequency === 'WEEKLY' ? 7 : 30;
-    const nextRenewalDate = new Date(startDt.getTime() + renewalDays * 86400_000)
-      .toISOString()
-      .slice(0, 10);
+    const computedRenewalDt = new Date(startDt.getTime() + renewalDays * 86400_000);
+    const nextRenewalDate = Number.isNaN(computedRenewalDt.getTime())
+      ? params.startDate
+      : computedRenewalDt.toISOString().slice(0, 10);
 
     const sub: DairySubscription = {
-      id: `sub-${Date.now()}`,
-      subscriptionCode: `SUB-${String(Date.now() % 100000).padStart(5, '0')}`,
+      id: serverSub?.id ? String(serverSub.id) : `sub-${Date.now()}`,
+      subscriptionCode: serverSub?.subscription_code
+        ? String(serverSub.subscription_code)
+        : `SUB-${String(Math.floor(100000 + Math.random() * 900000))}`,
       customerPhone: session.phone,
       customerName: params.customerName.trim() || session.name || 'Subscriber',
       productId: params.product.id,
       productName: params.product.name,
       variantType: params.variantType,
       variantLabel: productLabelFor(params.product, params.variantType),
-      unitPriceInr: productPriceFor(params.product, params.variantType),
+      unitPriceInr:
+        serverSub?.unit_price_inr !== undefined
+          ? Number(serverSub.unit_price_inr)
+          : productPriceFor(params.product, params.variantType),
       quantity: Math.max(1, params.quantity),
       frequency: params.frequency,
       slot: params.slot,
@@ -1752,9 +2237,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       streetLocality: params.streetLocality.trim(),
       pinCode: params.pinCode.trim(),
       status: 'ACTIVE',
-      startDate: params.startDate,
-      nextDeliveryDate: params.startDate,
-      nextRenewalDate,
+      startDate: serverSub?.start_date ? String(serverSub.start_date) : params.startDate,
+      nextDeliveryDate: serverSub?.next_delivery_date
+        ? String(serverSub.next_delivery_date)
+        : params.startDate,
+      nextRenewalDate: serverSub?.next_renewal_date
+        ? String(serverSub.next_renewal_date)
+        : nextRenewalDate,
       skippedDates: [],
       reminderSent: false,
       createdAtMillis: Date.now(),
@@ -1777,12 +2266,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     action: 'PAUSE' | 'RESUME' | 'CANCEL' | 'SKIP_NEXT' | 'UPDATE_QTY' | 'SEND_RENEWAL_REMINDER',
     quantity?: number,
   ) => {
+    if (action === 'SEND_RENEWAL_REMINDER') {
+      if (!requireAdminLiveSession('Unlock Owner Admin Console to send renewal reminders.')) return;
+    } else if (apiConnected && !customerToken && !adminToken) {
+      requireCustomerLiveSession('Please re-verify your mobile OTP to manage your subscription.');
+      return;
+    }
     if (customerToken || adminToken) {
-      await apiRequest('/api/subscriptions', {
+      const res = await apiRequest('/api/subscriptions', {
         method: 'PATCH',
         token: adminToken || customerToken,
         body: { id, action, quantity },
       });
+      if (!res.fallback && !res.ok) {
+        showToast(res.error || 'Could not update subscription.');
+        return;
+      }
     }
 
     setSubscriptions((prev) =>
@@ -1793,12 +2292,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (action === 'CANCEL') return { ...sub, status: 'CANCELLED' };
         if (action === 'UPDATE_QTY') return { ...sub, quantity: Math.max(1, quantity || 1) };
         if (action === 'SKIP_NEXT') {
-          const dt = new Date(sub.nextDeliveryDate);
-          dt.setDate(dt.getDate() + 1);
+          const dt = new Date(`${sub.nextDeliveryDate}T00:00:00Z`);
+          dt.setUTCDate(dt.getUTCDate() + 1);
+          const nextIso = Number.isNaN(dt.getTime()) ? sub.nextDeliveryDate : dt.toISOString().slice(0, 10);
           return {
             ...sub,
             skippedDates: [...sub.skippedDates, sub.nextDeliveryDate],
-            nextDeliveryDate: dt.toISOString().slice(0, 10),
+            nextDeliveryDate: nextIso,
           };
         }
         if (action === 'SEND_RENEWAL_REMINDER') {
@@ -1837,10 +2337,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  const unreadNotificationCount = useMemo(
-    () => notifications.filter((n) => !n.isRead).length,
-    [notifications],
-  );
+  const unreadNotificationCount = useMemo(() => {
+    if (session.isOwnerModeUnlocked) {
+      return notifications.filter((n) => !n.isRead).length;
+    }
+    if (!session.isVerified || !session.phone) return 0;
+    return notifications.filter(
+      (n) => !n.isRead && n.recipientRole === 'CUSTOMER' && n.recipientContact === session.phone,
+    ).length;
+  }, [notifications, session.isOwnerModeUnlocked, session.isVerified, session.phone]);
 
   const updateRiderProfile = (name: string, phone: string) => {
     setRiderProfile({
@@ -1851,12 +2356,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const assignOrderRider = async (orderNumber: string, rName: string, rPhone: string) => {
+    if (!requireAdminLiveSession('Unlock Owner/Rider Admin access to assign a rider.')) {
+      return;
+    }
     if (adminToken) {
-      await apiRequest('/api/orders', {
+      const res = await apiRequest('/api/orders', {
         method: 'PATCH',
         token: adminToken,
         body: { action: 'assign_rider', orderNumber, riderName: rName, riderPhone: rPhone },
       });
+      if (!res.fallback && !res.ok) {
+        showToast(res.error || 'Could not assign rider.');
+        return;
+      }
     }
     setOrders((prev) =>
       prev.map((o) =>
@@ -1876,21 +2388,39 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     progress: number,
     coords?: { lat: number; lng: number },
   ) => {
+    if (!requireAdminLiveSession('Unlock Owner/Rider Admin access inside the Rider Console to broadcast live checkpoints.')) {
+      return;
+    }
+    const cleanCheckpoint = checkpoint.trim();
+    if (!cleanCheckpoint) {
+      showToast('Checkpoint message cannot be empty.');
+      return;
+    }
+    const targetOrder = orders.find((o) => o.orderNumber === orderNumber);
+    const activeRiderName = targetOrder?.riderName?.trim() || riderProfile.name;
+    const activeRiderPhone = targetOrder?.riderPhone?.trim() || riderProfile.phone;
+
     if (adminToken) {
-      await apiRequest('/api/orders', {
+      const res = await apiRequest('/api/orders', {
         method: 'PATCH',
         token: adminToken,
         body: {
           action: 'rider_checkpoint',
           orderNumber,
-          checkpoint,
+          checkpoint: cleanCheckpoint,
           distanceKm,
           etaMinutes,
           progress,
+          riderName: activeRiderName,
+          riderPhone: activeRiderPhone,
           riderLat: coords?.lat,
           riderLng: coords?.lng,
         },
       });
+      if (!res.fallback && !res.ok) {
+        showToast(res.error || 'Could not save rider checkpoint.');
+        return;
+      }
     }
 
     setOrders((prev) =>
@@ -1900,134 +2430,173 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ORDER_STATUS_META[order.orderStatus].stepIndex < ORDER_STATUS_META.OUT_FOR_DELIVERY.stepIndex
             ? 'OUT_FOR_DELIVERY'
             : order.orderStatus;
-        const note = `${checkpoint} (${distanceKm.toFixed(1)} km away • ETA ${etaMinutes} min)`;
-        const existingIdx = order.timeline.findIndex((s) => s.status === targetStatus);
+        const note = `${cleanCheckpoint} (${distanceKm.toFixed(1)} km away • ETA ${etaMinutes} min)`;
         const step = { status: targetStatus, timestampMillis: Date.now(), note };
-        const nextTimeline =
-          existingIdx >= 0
-            ? order.timeline.map((s, idx) => (idx === existingIdx ? step : s))
-            : [...order.timeline, step];
         return {
           ...order,
           orderStatus: targetStatus,
-          riderName: riderProfile.name,
-          riderPhone: riderProfile.phone,
-          trackingCheckpoint: checkpoint,
+          riderName: order.riderName?.trim() || riderProfile.name,
+          riderPhone: order.riderPhone?.trim() || riderProfile.phone,
+          trackingCheckpoint: cleanCheckpoint,
           distanceKm: Math.max(0, distanceKm),
           etaMinutes: Math.max(0, etaMinutes),
           deliveryProgress: Math.min(0.98, Math.max(0, progress)),
           riderLat: coords?.lat ?? order.riderLat,
           riderLng: coords?.lng ?? order.riderLng,
-          timeline: nextTimeline,
+          timeline: [...order.timeline, step],
         };
       }),
     );
-    showToast(`Live tracking updated: ${checkpoint}`);
+    showToast(`Live tracking updated: ${cleanCheckpoint}`);
   };
 
   const advanceOrderStatus = async (orderNumber: string, nextStatus: OrderStatus) => {
+    if (!requireAdminLiveSession('Unlock Owner/Rider Admin access to update order delivery stage.')) {
+      return;
+    }
+    const existingOrder = orders.find((o) => o.orderNumber === orderNumber);
+    if (!existingOrder) {
+      showToast('Order not found.');
+      return;
+    }
+
+    let serverPaymentStatus: string | undefined;
+    let paymentUnverifiedWarning = false;
+
     if (adminToken) {
-      await apiRequest('/api/orders', {
+      const res = await apiRequest<{
+        ok: boolean;
+        paymentStatus?: string;
+        paymentUnverifiedWarning?: boolean;
+      }>('/api/orders', {
         method: 'PATCH',
         token: adminToken,
         body: { action: 'advance_status', orderNumber, nextStatus },
       });
+      if (!res.fallback && !res.ok) {
+        showToast(res.error || 'Could not update order status.');
+        return;
+      }
+      serverPaymentStatus = res.data?.paymentStatus;
+      paymentUnverifiedWarning = Boolean(res.data?.paymentUnverifiedWarning);
     }
 
-    let deliveredSnapshot: Order | null = null;
-    setOrders((prev) =>
-      prev.map((order) => {
-        if (order.orderNumber !== orderNumber) return order;
-        const zone = findZoneByPinOrArea(order.pinCode, order.streetLocality);
-        const baseDist = Math.max(1, zone?.distanceKm ?? order.distanceKm);
-        const baseEta = Math.max(10, zone?.etaMinutes ?? order.etaMinutes);
+    const zone = findZoneByPinOrArea(existingOrder.pinCode, existingOrder.streetLocality);
+    const baseDist = Math.max(1, zone?.distanceKm ?? existingOrder.distanceKm);
+    const baseEta = Math.max(10, zone?.etaMinutes ?? existingOrder.etaMinutes);
 
-        let checkpoint = order.trackingCheckpoint;
-        let nextDist = order.distanceKm;
-        let nextEta = order.etaMinutes;
-        const nextProgress = ORDER_STATUS_META[nextStatus].defaultProgress;
+    let checkpoint = existingOrder.trackingCheckpoint;
+    let nextDist = existingOrder.distanceKm;
+    let nextEta = existingOrder.etaMinutes;
+    const nextProgress = ORDER_STATUS_META[nextStatus].defaultProgress;
 
-        switch (nextStatus) {
-          case 'PLACED':
-            checkpoint = 'Sai Baba Temple Hub, Kavali';
-            nextDist = baseDist;
-            nextEta = baseEta;
-            break;
-          case 'CONFIRMED':
-            checkpoint = `Confirmed by ${VSR_CONSTANTS.OWNER_NAME} • Preparing batch`;
-            nextDist = baseDist;
-            nextEta = Math.max(5, baseEta - 2);
-            break;
-          case 'PACKED':
-            checkpoint = 'Chilled & Sealed at Sai Baba Temple Hub';
-            nextDist = baseDist;
-            nextEta = Math.max(4, Math.round(baseEta * 0.75));
-            break;
-          case 'OUT_FOR_DELIVERY':
-            checkpoint = `Rider ${order.riderName || riderProfile.name} en route to ${order.streetLocality}`;
-            nextDist = Math.round(baseDist * 0.45 * 10) / 10;
-            nextEta = Math.max(3, Math.round(baseEta * 0.4));
-            break;
-          case 'DELIVERED':
-            checkpoint = `Delivered at ${order.houseNo}, ${order.streetLocality}`;
-            nextDist = 0;
-            nextEta = 0;
-            break;
-          case 'CANCELLED':
-            checkpoint = 'Cancelled';
-            nextDist = 0;
-            nextEta = 0;
-            break;
-        }
+    switch (nextStatus) {
+      case 'PLACED':
+        checkpoint = 'Sai Baba Temple Hub, Kavali';
+        nextDist = baseDist;
+        nextEta = baseEta;
+        break;
+      case 'CONFIRMED':
+        checkpoint = `Confirmed by ${VSR_CONSTANTS.OWNER_NAME} • Preparing batch`;
+        nextDist = baseDist;
+        nextEta = Math.max(5, baseEta - 2);
+        break;
+      case 'PACKED':
+        checkpoint = 'Chilled & Sealed at Sai Baba Temple Hub';
+        nextDist = baseDist;
+        nextEta = Math.max(4, Math.round(baseEta * 0.75));
+        break;
+      case 'OUT_FOR_DELIVERY':
+        checkpoint = `Rider ${existingOrder.riderName || riderProfile.name} en route to ${existingOrder.streetLocality}`;
+        nextDist = Math.round(baseDist * 0.45 * 10) / 10;
+        nextEta = Math.max(3, Math.round(baseEta * 0.4));
+        break;
+      case 'DELIVERED':
+        checkpoint = `Delivered at ${existingOrder.houseNo}, ${existingOrder.streetLocality}`;
+        nextDist = 0;
+        nextEta = 0;
+        break;
+      case 'CANCELLED':
+        checkpoint = 'Order cancelled';
+        nextDist = 0;
+        nextEta = 0;
+        break;
+    }
 
-        const step = {
-          status: nextStatus,
-          timestampMillis: Date.now(),
-          note: ORDER_STATUS_META[nextStatus].note,
-        };
-        const idx = order.timeline.findIndex((t) => t.status === nextStatus);
-        const nextTimeline =
-          idx >= 0
-            ? order.timeline.map((t, i) => (i === idx ? step : t))
-            : [...order.timeline, step];
+    const isCodOrder = !existingOrder.paymentMethod.toLowerCase().includes('upi');
+    const existingTx = paymentTransactions.find((t) => t.orderNumber === orderNumber);
+    const isUpiVerified =
+      existingTx?.status === 'VERIFIED' || existingOrder.paymentStatus.includes('Verified');
 
-        const updated: Order = {
-          ...order,
-          orderStatus: nextStatus,
-          paymentStatus: nextStatus === 'DELIVERED' ? 'Paid / Settled' : order.paymentStatus,
-          trackingCheckpoint: checkpoint,
-          distanceKm: nextDist,
-          etaMinutes: nextEta,
-          deliveryProgress: nextProgress,
-          timeline: nextTimeline,
-        };
-        if (nextStatus === 'DELIVERED') {
-          deliveredSnapshot = updated;
-        }
-        return updated;
-      }),
-    );
+    let nextPaymentStatus = serverPaymentStatus || existingOrder.paymentStatus;
+    if (nextStatus === 'DELIVERED' && !serverPaymentStatus) {
+      if (isCodOrder) {
+        nextPaymentStatus = 'Paid / Settled';
+      } else if (!isUpiVerified) {
+        paymentUnverifiedWarning = true;
+      }
+    }
 
-    if (nextStatus === 'DELIVERED' && deliveredSnapshot) {
-      const snap = deliveredSnapshot as Order;
-      setDeliveredAlertOrder(snap);
-      void notifyBrowserDelivered(snap);
+    const step = {
+      status: nextStatus,
+      timestampMillis: Date.now(),
+      note: ORDER_STATUS_META[nextStatus].note,
+    };
+    const updatedOrder: Order = {
+      ...existingOrder,
+      orderStatus: nextStatus,
+      paymentStatus: nextPaymentStatus,
+      trackingCheckpoint: checkpoint,
+      distanceKm: nextDist,
+      etaMinutes: nextEta,
+      deliveryProgress: nextProgress,
+      timeline: [...existingOrder.timeline, step],
+    };
+
+    setOrders((prev) => prev.map((o) => (o.orderNumber === orderNumber ? updatedOrder : o)));
+
+    if (nextStatus === 'DELIVERED' && isCodOrder) {
+      setPaymentTransactions((prev) =>
+        prev.map((t) =>
+          t.orderNumber === orderNumber
+            ? { ...t, status: 'VERIFIED', verifiedAtMillis: Date.now() }
+            : t,
+        ),
+      );
+    }
+
+    if (nextStatus === 'CANCELLED' && existingOrder.orderStatus !== 'CANCELLED') {
+      setProducts((prev) =>
+        prev.map((prod) => {
+          const restoreQty = existingOrder.items
+            .filter((it) => it.productId === prod.id)
+            .reduce((sum, it) => sum + it.quantity, 0);
+          return restoreQty > 0 ? { ...prod, stockQty: prod.stockQty + restoreQty } : prod;
+        }),
+      );
+    }
+
+    if (nextStatus === 'DELIVERED') {
+      setDeliveredAlertOrder(updatedOrder);
+      void notifyBrowserDelivered(updatedOrder);
       pushInAppNotification({
         recipientRole: 'CUSTOMER',
-        recipientContact: snap.customerPhone,
+        recipientContact: updatedOrder.customerPhone,
         eventType: 'ORDER_DELIVERED',
-        title: `Order ${snap.orderNumber} Delivered!`,
-        message: `${VSR_CONSTANTS.THANK_YOU_MESSAGE} Delivered fresh by ${snap.riderName}.`,
+        title: `Order ${updatedOrder.orderNumber} Delivered!`,
+        message: `${VSR_CONSTANTS.THANK_YOU_MESSAGE} Delivered fresh by ${updatedOrder.riderName}.`,
       });
       pushInAppNotification({
         recipientRole: 'OWNER',
         recipientContact: VSR_CONSTANTS.PHONE_TEN_DIGITS,
         eventType: 'OWNER_DELIVERY_ALERT',
-        title: `Order ${snap.orderNumber} Delivered (₹${snap.totalInr})`,
-        message: `Delivered to ${snap.customerName} by ${snap.riderName}. ${VSR_CONSTANTS.THANK_YOU_MESSAGE}`,
+        title: `Order ${updatedOrder.orderNumber} Delivered (₹${updatedOrder.totalInr})`,
+        message: `Delivered to ${updatedOrder.customerName} by ${updatedOrder.riderName}. Payment: ${updatedOrder.paymentStatus}.`,
       });
       showToast(
-        `Order ${orderNumber} delivered! Customer & ${VSR_CONSTANTS.OWNER_NAME} notified — ${VSR_CONSTANTS.THANK_YOU_MESSAGE}`,
+        paymentUnverifiedWarning
+          ? `Order ${orderNumber} marked delivered — reminder: UPI payment is still pending owner verification.`
+          : `Order ${orderNumber} delivered! Customer & ${VSR_CONSTANTS.OWNER_NAME} notified.`,
       );
     } else {
       showToast(`Order ${orderNumber} updated to ${ORDER_STATUS_META[nextStatus].label}.`);
@@ -2091,6 +2660,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const resolveEnquiry = async (id: string) => {
+    if (!requireAdminLiveSession('Unlock Owner Admin Console to resolve enquiries.')) {
+      return;
+    }
     if (adminToken) {
       const apiRes = await apiRequest('/api/customer', {
         method: 'POST',
@@ -2188,8 +2760,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     isAvailable: boolean,
     lowStockThreshold = 10,
   ) => {
+    if (!requireAdminLiveSession('Unlock Owner Admin Console to update product pricing & stock.')) {
+      return;
+    }
     if (adminToken) {
-      await apiRequest('/api/catalog', {
+      const res = await apiRequest('/api/catalog', {
         method: 'PATCH',
         token: adminToken,
         body: {
@@ -2201,6 +2776,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           isAvailable,
         },
       });
+      if (!res.fallback && !res.ok) {
+        showToast(res.error || 'Could not update product pricing & inventory.');
+        return;
+      }
     }
 
     setProducts((prev) =>
@@ -2278,6 +2857,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       value={{
         isBootstrapping,
         apiConnected,
+        needsSessionReauth,
+        hasLiveAdminSession,
+        smsOtpConfigured,
+        whatsappConfigured,
+        isRefreshingOrders,
+        refreshLiveOrders,
         themeMode,
         isDarkTheme,
         cycleThemeMode,
@@ -2341,6 +2926,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         submitUpiUtr,
         adminVerifyUpi,
         markPaymentFailed,
+        switchOrderToCod,
         subscriptions,
         createSubscription,
         updateSubscriptionAction,

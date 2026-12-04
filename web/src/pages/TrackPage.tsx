@@ -7,8 +7,10 @@ import {
   Clock,
   Copy,
   Download,
+  Edit3,
   FileText,
   LocateFixed,
+  LockOpen,
   MessageCircle,
   MessageSquare,
   Navigation,
@@ -46,8 +48,27 @@ const TRACKING_STAGES: OrderStatus[] = [
   'DELIVERED',
 ];
 
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
 export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRiderMode = false }) => {
   const {
+    apiConnected,
+    needsSessionReauth,
+    hasLiveAdminSession,
+    isAdminConfigured,
+    claimAdminPasscode,
+    unlockOwnerMode,
+    isRefreshingOrders,
+    refreshLiveOrders,
+    openLoginModal,
     orders,
     paymentTransactions,
     activeOrderNumber,
@@ -62,6 +83,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
     advanceOrderStatus,
     submitUpiUtr,
     markPaymentFailed,
+    switchOrderToCod,
     requestOrderCancellation,
     showToast,
   } = useStore();
@@ -74,9 +96,15 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
   const [searchQuery, setSearchQuery] = useState('');
   const [riderNameInput, setRiderNameInput] = useState(riderName);
   const [riderPhoneInput, setRiderPhoneInput] = useState(riderPhone);
+  const [riderPasscode, setRiderPasscode] = useState('');
+  const [riderAuthError, setRiderAuthError] = useState<string | null>(null);
+  const [riderAuthLoading, setRiderAuthLoading] = useState(false);
+
   const [utrInput, setUtrInput] = useState('');
+  const [isEditingUtr, setIsEditingUtr] = useState(false);
   const [utrError, setUtrError] = useState<string | null>(null);
   const [isVerifyingUtr, setIsVerifyingUtr] = useState(false);
+  const [isSwitchingCod, setIsSwitchingCod] = useState(false);
 
   const [showCancelPanel, setShowCancelPanel] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
@@ -89,10 +117,24 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
 
   useEffect(() => {
     setUtrInput('');
+    setIsEditingUtr(false);
     setUtrError(null);
     setShowCancelPanel(false);
     setCancelReason('');
   }, [activeOrderNumber]);
+
+  const hasActiveOrder = orders.some(
+    (o) => o.orderStatus !== 'DELIVERED' && o.orderStatus !== 'CANCELLED',
+  );
+
+  // Auto-poll live tracking every 15s while active orders exist and user has a live session
+  useEffect(() => {
+    if (!apiConnected || !hasActiveOrder || needsSessionReauth) return;
+    const id = window.setInterval(() => {
+      void refreshLiveOrders(true);
+    }, 15_000);
+    return () => window.clearInterval(id);
+  }, [apiConnected, hasActiveOrder, needsSessionReauth, refreshLiveOrders]);
 
   const matchedOrders = orders.filter((o) => {
     const q = searchQuery.trim().toLowerCase();
@@ -106,45 +148,58 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
 
   if (orders.length === 0) {
     return (
-      <div className="vsr-glass-card vsr-glass-card-strong vsr-fade-up" style={{ textAlign: 'center', padding: 40 }}>
+      <div className="vsr-glass-card vsr-glass-card-strong vsr-fade-up" style={{ textAlign: 'center', padding: 40, display: 'grid', gap: 12, justifyItems: 'center' }}>
         <Truck size={48} color="var(--accent-primary)" />
-        <h2>No orders placed yet</h2>
-        <p className="vsr-serif-italic" style={{ color: 'var(--text-muted)' }}>
-          Place a fresh dairy order to see live Kavali route tracking, Rider Console, UPI verification, and branded PDF bills.
+        <h2 style={{ margin: 0 }}>No orders placed yet</h2>
+        <p className="vsr-serif-italic" style={{ color: 'var(--text-muted)', margin: 0, maxWidth: 480 }}>
+          {needsSessionReauth
+            ? 'Re-verify your mobile OTP to load your live Kavali orders and delivery tracking.'
+            : 'Place a fresh dairy order to see live Kavali route tracking, Rider Console, UPI verification, and branded PDF bills.'}
         </p>
-        <Link to="/shop" className="vsr-btn vsr-btn-primary">
-          Order Fresh Dairy
-        </Link>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+          {needsSessionReauth && (
+            <button type="button" onClick={openLoginModal} className="vsr-btn vsr-btn-primary">
+              Re-Verify Mobile OTP
+            </button>
+          )}
+          <Link to="/shop" className={needsSessionReauth ? 'vsr-btn vsr-btn-secondary' : 'vsr-btn vsr-btn-primary'}>
+            Order Fresh Dairy
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const order =
-    matchedOrders.find((o) => o.orderNumber === activeOrderNumber) ?? matchedOrders[0] ?? orders[0];
-  const currentStepIdx = ORDER_STATUS_META[order.orderStatus].stepIndex;
-  const isDelivered = order.orderStatus === 'DELIVERED';
-  const isCancelled = order.orderStatus === 'CANCELLED';
-  const progress = Math.max(0, Math.min(1, order.deliveryProgress));
-  const zone = findZoneByPinOrArea(order.pinCode, order.streetLocality);
+  const order = matchedOrders.find((o) => o.orderNumber === activeOrderNumber) ?? matchedOrders[0] ?? null;
+  const currentStepIdx = order ? ORDER_STATUS_META[order.orderStatus].stepIndex : 0;
+  const isDelivered = order?.orderStatus === 'DELIVERED';
+  const isCancelled = order?.orderStatus === 'CANCELLED';
+  const progress = order ? Math.max(0, Math.min(1, order.deliveryProgress)) : 0;
+  const zone = order ? findZoneByPinOrArea(order.pinCode, order.streetLocality) : undefined;
   const totalDist = Math.max(0.6, zone?.distanceKm ?? 2.0);
   const totalEta = Math.max(6, zone?.etaMinutes ?? 20);
-  const tx = paymentTransactions.find((t) => t.orderNumber === order.orderNumber);
-  const isUpiOrder = order.paymentMethod.toLowerCase().includes('upi');
+  const tx = order ? paymentTransactions.find((t) => t.orderNumber === order.orderNumber) : undefined;
+  const isUpiOrder = Boolean(order && order.paymentMethod.toLowerCase().includes('upi'));
+  const isUpiVerified = Boolean(tx?.status === 'VERIFIED' || order?.paymentStatus.includes('Verified'));
+  const hasGpsCoords = Boolean(
+    order && typeof order.riderLat === 'number' && typeof order.riderLng === 'number',
+  );
 
-  const nextNonDeliveredStatus: OrderStatus | null =
-    order.orderStatus === 'PLACED'
-      ? 'CONFIRMED'
-      : order.orderStatus === 'CONFIRMED'
-      ? 'PACKED'
-      : order.orderStatus === 'PACKED'
-      ? 'OUT_FOR_DELIVERY'
-      : null;
+  const nextNonDeliveredStatus: OrderStatus | null = !order
+    ? null
+    : order.orderStatus === 'PLACED'
+    ? 'CONFIRMED'
+    : order.orderStatus === 'CONFIRMED'
+    ? 'PACKED'
+    : order.orderStatus === 'PACKED'
+    ? 'OUT_FOR_DELIVERY'
+    : null;
 
   const activeX = 28 + 544 * progress;
 
   const handleSubmitUtr = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isVerifyingUtr) return;
+    if (!order || isVerifyingUtr) return;
     setUtrError(null);
     setIsVerifyingUtr(true);
     try {
@@ -153,13 +208,44 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
         setUtrError(res.error || 'Could not verify UPI reference.');
       } else {
         setUtrInput('');
+        setIsEditingUtr(false);
       }
     } finally {
       setIsVerifyingUtr(false);
     }
   };
 
+  const handleSwitchToCod = async () => {
+    if (!order || isSwitchingCod) return;
+    setIsSwitchingCod(true);
+    try {
+      await switchOrderToCod(order.orderNumber);
+    } finally {
+      setIsSwitchingCod(false);
+    }
+  };
+
+  const handleRiderUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (riderAuthLoading) return;
+    setRiderAuthError(null);
+    setRiderAuthLoading(true);
+    try {
+      const res = isAdminConfigured
+        ? await unlockOwnerMode(riderPasscode)
+        : await claimAdminPasscode(riderPasscode);
+      if (!res.ok) {
+        setRiderAuthError(res.error || 'Invalid passcode.');
+      } else {
+        setRiderPasscode('');
+      }
+    } finally {
+      setRiderAuthLoading(false);
+    }
+  };
+
   const handleShareRiderGps = () => {
+    if (!order) return;
     if (!navigator.geolocation) {
       showToast('GPS geolocation is not supported in this browser.');
       return;
@@ -173,9 +259,17 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
         const checkpointLabel = nearest.zone
           ? `GPS Live near ${nearest.zone.areaName.split('&')[0].trim()} (${lat.toFixed(4)}, ${lng.toFixed(4)})`
           : `GPS Live (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
-        const estDist = Math.max(0.3, Math.min(totalDist, nearest.distanceFromHubKm));
+        // Compute remaining distance to customer's zone rather than distance from hub
+        const rawRemaining = zone
+          ? haversineKm(lat, lng, zone.lat, zone.lng)
+          : nearest.distanceFromHubKm;
+        const estDist = Math.round(Math.max(0.1, Math.min(25, rawRemaining)) * 10) / 10;
         const estEta = Math.max(2, Math.round(estDist * 3.5));
-        void updateRiderCheckpoint(order.orderNumber, checkpointLabel, estDist, estEta, 0.78, {
+        const computedProgress = Math.max(
+          0.56,
+          Math.min(0.96, 1 - estDist / Math.max(totalDist, estDist + 0.4)),
+        );
+        void updateRiderCheckpoint(order.orderNumber, checkpointLabel, estDist, estEta, computedProgress, {
           lat,
           lng,
         });
@@ -191,6 +285,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
 
   const handleCancelOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!order) return;
     const ok = await requestOrderCancellation(order.orderNumber, cancelReason);
     if (ok) {
       setShowCancelPanel(false);
@@ -212,19 +307,54 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
           }}
         >
           <h1 style={{ margin: 0, fontSize: '1.65rem', fontWeight: 800 }}>Order Tracking &amp; Bills</h1>
-          <button
-            type="button"
-            onClick={() => setIsRiderModeEnabled(!isRiderModeEnabled)}
-            className="vsr-btn"
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button
+              type="button"
+              disabled={isRefreshingOrders}
+              onClick={() => void refreshLiveOrders(false)}
+              className="vsr-btn vsr-btn-secondary"
+              style={{ minHeight: 40, padding: '6px 12px', fontSize: '0.84rem' }}
+            >
+              <RefreshCw size={15} /> {isRefreshingOrders ? 'Refreshing...' : 'Refresh Tracking'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsRiderModeEnabled(!isRiderModeEnabled)}
+              className="vsr-btn"
+              style={{
+                background: isRiderModeEnabled ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
+                color: isRiderModeEnabled ? '#fff' : 'var(--text-primary)',
+                borderColor: isRiderModeEnabled ? 'var(--vsr-saffron)' : 'var(--glass-border)',
+              }}
+            >
+              <Bike size={17} /> {isRiderModeEnabled ? 'Rider Console ON' : 'Rider Mode'}
+            </button>
+          </div>
+        </div>
+
+        {needsSessionReauth && (
+          <div
             style={{
-              background: isRiderModeEnabled ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-              color: isRiderModeEnabled ? '#fff' : 'var(--text-primary)',
-              borderColor: isRiderModeEnabled ? 'var(--vsr-saffron)' : 'var(--glass-border)',
+              padding: 12,
+              borderRadius: 14,
+              background: 'rgba(249, 115, 22, 0.14)',
+              border: '1px solid var(--vsr-saffron)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+              fontSize: '0.84rem',
             }}
           >
-            <Bike size={17} /> {isRiderModeEnabled ? 'Rider Console ON' : 'Rider Mode'}
-          </button>
-        </div>
+            <span>
+              <strong>Session paused after page refresh.</strong> Re-verify your OTP for live tracking sync, UPI UTR submission, or cancellations.
+            </span>
+            <button type="button" onClick={openLoginModal} className="vsr-btn vsr-btn-primary" style={{ minHeight: 36, fontSize: '0.8rem' }}>
+              Re-Verify OTP
+            </button>
+          </div>
+        )}
 
         <div style={{ position: 'relative' }}>
           <Search
@@ -250,7 +380,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {matchedOrders.map((o) => {
-            const active = o.orderNumber === order.orderNumber;
+            const active = o.orderNumber === order?.orderNumber;
             return (
               <button
                 key={o.orderNumber}
@@ -273,6 +403,20 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
           })}
         </div>
       </div>
+
+      {!order ? (
+        <div className="vsr-glass-card vsr-glass-card-strong" style={{ textAlign: 'center', padding: 32, display: 'grid', gap: 10, justifyItems: 'center' }}>
+          <Search size={36} color="var(--accent-primary)" />
+          <h2 style={{ margin: 0, fontSize: '1.2rem' }}>No orders matched “{searchQuery.trim()}”</h2>
+          <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+            Check the Order ID, customer name, or 10-digit mobile number and try again.
+          </p>
+          <button type="button" onClick={() => setSearchQuery('')} className="vsr-btn vsr-btn-secondary">
+            Clear Search
+          </button>
+        </div>
+      ) : (
+        <>
 
       {/* Live Animated Kavali Route Tracker */}
       <div className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 12 }}>
@@ -299,9 +443,9 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
             )}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {order.riderLat && order.riderLng && (
+            {hasGpsCoords && (
               <span className="vsr-pill" style={{ color: 'var(--status-success)', borderColor: 'var(--status-success)' }}>
-                <LocateFixed size={13} /> GPS {order.riderLat.toFixed(3)}, {order.riderLng.toFixed(3)}
+                <LocateFixed size={13} /> GPS {order.riderLat!.toFixed(3)}, {order.riderLng!.toFixed(3)}
               </span>
             )}
             <span
@@ -391,7 +535,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
               type="button"
               onClick={() =>
                 openMapsToAddress(
-                  order.riderLat && order.riderLng
+                  hasGpsCoords
                     ? `${order.riderLat},${order.riderLng}`
                     : `${order.houseNo}, ${order.streetLocality}, Kavali, Andhra Pradesh ${order.pinCode}`,
                 )
@@ -426,7 +570,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
             )}
           </div>
 
-          {tx?.status === 'VERIFIED' ? (
+          {isUpiVerified ? (
             <div
               style={{
                 padding: 14,
@@ -445,7 +589,8 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
                 <div>
                   <strong style={{ color: 'var(--status-success)' }}>UPI Payment Verified</strong>
                   <div style={{ fontSize: '0.84rem' }}>
-                    UTR Reference: <strong>{order.utrNumber || tx?.utrNumber}</strong> • Receipt {order.receiptNumber}
+                    UTR Reference: <strong>{order.utrNumber || tx?.utrNumber}</strong>
+                    {order.receiptNumber ? ` • Receipt ${order.receiptNumber}` : ''}
                   </div>
                 </div>
               </div>
@@ -453,7 +598,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
                 View Receipt
               </button>
             </div>
-          ) : tx?.status === 'UTR_SUBMITTED' || order.utrNumber ? (
+          ) : (tx?.status === 'UTR_SUBMITTED' || order.utrNumber) && !isEditingUtr ? (
             <div
               style={{
                 padding: 14,
@@ -464,7 +609,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: 8,
+                gap: 10,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -478,9 +623,34 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
                   </div>
                 </div>
               </div>
-              <button type="button" onClick={() => openInvoiceModal(order)} className="vsr-btn vsr-btn-secondary" style={{ minHeight: 38 }}>
-                View Receipt
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUtrInput(order.utrNumber || tx?.utrNumber || '');
+                    setIsEditingUtr(true);
+                    setUtrError(null);
+                  }}
+                  className="vsr-btn vsr-btn-secondary"
+                  style={{ minHeight: 38, fontSize: '0.82rem' }}
+                >
+                  <Edit3 size={14} /> Edit UTR
+                </button>
+                {!isDelivered && (
+                  <button
+                    type="button"
+                    disabled={isSwitchingCod}
+                    onClick={() => void handleSwitchToCod()}
+                    className="vsr-btn vsr-btn-secondary"
+                    style={{ minHeight: 38, fontSize: '0.82rem' }}
+                  >
+                    {isSwitchingCod ? 'Switching...' : 'Switch to COD'}
+                  </button>
+                )}
+                <button type="button" onClick={() => openInvoiceModal(order)} className="vsr-btn vsr-btn-secondary" style={{ minHeight: 38 }}>
+                  View Receipt
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmitUtr} style={{ display: 'grid', gap: 10 }}>
@@ -499,7 +669,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
                     gap: 8,
                   }}
                 >
-                  <AlertTriangle size={16} /> Previous attempt failed ({tx.failureReason || 'Payment timeout'}). Retry UPI below or pay Cash on Delivery.
+                  <AlertTriangle size={16} /> Previous attempt failed ({tx.failureReason || 'Payment timeout'}). Retry UPI below or switch to Cash on Delivery.
                 </div>
               )}
 
@@ -527,6 +697,30 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
                 </button>
                 <button
                   type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(String(order.totalInr));
+                      showToast(`Copied exact amount ₹${order.totalInr}`);
+                    } catch {
+                      showToast(`Amount: ₹${order.totalInr}`);
+                    }
+                  }}
+                  className="vsr-btn vsr-btn-secondary"
+                >
+                  <Copy size={15} /> Copy ₹{order.totalInr}
+                </button>
+                {!isDelivered && (
+                  <button
+                    type="button"
+                    disabled={isSwitchingCod}
+                    onClick={() => void handleSwitchToCod()}
+                    className="vsr-btn vsr-btn-secondary"
+                  >
+                    {isSwitchingCod ? 'Switching...' : 'Switch to Cash on Delivery'}
+                  </button>
+                )}
+                <button
+                  type="button"
                   onClick={() => void markPaymentFailed(order.orderNumber, 'UPI payment cancelled or timed out')}
                   className="vsr-btn vsr-btn-secondary"
                 >
@@ -543,16 +737,29 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
                   aria-label="UPI Reference or UTR number"
                   value={utrInput}
                   onChange={(e) => {
-                    setUtrInput(e.target.value.toUpperCase());
+                    setUtrInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 22));
                     setUtrError(null);
                   }}
                 />
                 <button type="submit" disabled={isVerifyingUtr} className="vsr-btn vsr-btn-success">
-                  <ShieldCheck size={16} /> {isVerifyingUtr ? 'Submitting...' : 'Submit UTR'}
+                  <ShieldCheck size={16} /> {isVerifyingUtr ? 'Submitting...' : isEditingUtr ? 'Update UTR' : 'Submit UTR'}
                 </button>
+                {isEditingUtr && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEditingUtr(false);
+                      setUtrInput('');
+                      setUtrError(null);
+                    }}
+                    className="vsr-btn vsr-btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                )}
               </div>
               {utrError && (
-                <div style={{ color: 'var(--status-error)', fontSize: '0.84rem', fontWeight: 700 }}>
+                <div role="alert" style={{ color: 'var(--status-error)', fontSize: '0.84rem', fontWeight: 700 }}>
                   {utrError}
                 </div>
               )}
@@ -574,7 +781,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
                 </div>
               </div>
             </div>
-            {!isDelivered && !isCancelled && (
+            {!isDelivered && !isCancelled && hasLiveAdminSession && (
               <button
                 type="button"
                 disabled={isLocatingGps}
@@ -586,6 +793,49 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
               </button>
             )}
           </div>
+
+          {apiConnected && !hasLiveAdminSession && (
+            <form
+              onSubmit={handleRiderUnlock}
+              style={{
+                padding: 14,
+                borderRadius: 14,
+                background: 'rgba(249, 115, 22, 0.14)',
+                border: '1px solid var(--vsr-saffron)',
+                display: 'grid',
+                gap: 8,
+              }}
+            >
+              <div style={{ fontWeight: 800, fontSize: '0.9rem' }}>
+                {isAdminConfigured
+                  ? 'Unlock Owner / Rider Passcode to publish live tracking updates'
+                  : 'Create First-Run Owner / Rider Passcode (min 4 characters)'}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <input
+                  type="password"
+                  required
+                  className="vsr-input"
+                  style={{ flex: 1, minWidth: 200 }}
+                  placeholder={isAdminConfigured ? 'Enter Owner / Rider passcode' : 'Create passcode'}
+                  aria-label="Owner or rider passcode"
+                  value={riderPasscode}
+                  onChange={(e) => {
+                    setRiderPasscode(e.target.value);
+                    setRiderAuthError(null);
+                  }}
+                />
+                <button type="submit" disabled={riderAuthLoading} className="vsr-btn vsr-btn-primary">
+                  <LockOpen size={15} /> {riderAuthLoading ? 'Checking...' : isAdminConfigured ? 'Unlock Console' : 'Claim & Unlock'}
+                </button>
+              </div>
+              {riderAuthError && (
+                <div role="alert" style={{ color: 'var(--status-error)', fontSize: '0.82rem', fontWeight: 700 }}>
+                  {riderAuthError}
+                </div>
+              )}
+            </form>
+          )}
 
           <div className="vsr-grid-2">
             <div>
@@ -818,8 +1068,8 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
         <div style={{ display: 'grid', gap: 10, marginTop: 4 }}>
           {TRACKING_STAGES.map((stage) => {
             const meta = ORDER_STATUS_META[stage];
-            const completed = currentStepIdx >= meta.stepIndex;
-            const entry = order.timeline.find((t) => t.status === stage);
+            const entry = [...order.timeline].reverse().find((t) => t.status === stage);
+            const completed = isCancelled ? Boolean(entry) : currentStepIdx >= meta.stepIndex;
             return (
               <div key={stage} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                 <CheckCircle2
@@ -838,6 +1088,26 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
               </div>
             );
           })}
+          {isCancelled && (
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+              <XCircle
+                size={20}
+                color="var(--status-error)"
+                style={{ flexShrink: 0, marginTop: 2 }}
+              />
+              <div>
+                <div style={{ fontWeight: 800, color: 'var(--status-error)' }}>Order Cancelled</div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  {(() => {
+                    const cancelEntry = [...order.timeline].reverse().find((t) => t.status === 'CANCELLED');
+                    return cancelEntry
+                      ? `${cancelEntry.note} (${new Date(cancelEntry.timestampMillis).toLocaleString('en-IN')})`
+                      : order.cancellationReason || 'Order was cancelled.';
+                  })()}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         <div
@@ -861,7 +1131,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
           >
             <Download size={16} /> PDF Invoice
           </button>
-          {isUpiOrder && !isCancelled && (
+          {isUpiOrder && !isCancelled && !isUpiVerified && (
             <button
               type="button"
               onClick={() => openUpiPayment(order.totalInr, order.orderNumber)}
@@ -920,6 +1190,8 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
           </form>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 };

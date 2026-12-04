@@ -46,12 +46,18 @@ export async function sbRequest<T = unknown>(
     headers.Prefer = options.prefer;
   }
 
-  const response = await fetch(target.toString(), {
-    method: options.method || 'GET',
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
-  });
+  let response: Response;
+  try {
+    response = await fetch(target.toString(), {
+      method: options.method || 'GET',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Database request timed out';
+    return { ok: false, status: 503, data: null, error: `Database unavailable: ${msg}` };
+  }
 
   const text = await response.text();
   let parsed: T | null = null;
@@ -87,16 +93,22 @@ export async function sbRpc<T = unknown>(
   }
 
   const target = `${cfg.url}/rest/v1/rpc/${fnName}`;
-  const response = await fetch(target, {
-    method: 'POST',
-    headers: {
-      apikey: cfg.serviceRoleKey,
-      Authorization: `Bearer ${cfg.serviceRoleKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(params),
-    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
-  });
+  let response: Response;
+  try {
+    response = await fetch(target, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.serviceRoleKey,
+        Authorization: `Bearer ${cfg.serviceRoleKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(params),
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Database RPC timed out';
+    return { ok: false, status: 503, data: null, error: `Database unavailable: ${msg}` };
+  }
 
   const text = await response.text();
   let parsed: T | null = null;

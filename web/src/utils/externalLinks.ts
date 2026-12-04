@@ -16,11 +16,11 @@ export function openWhatsAppToPhone(rawPhone: string, customMessage: string) {
 export function openSmsToPhone(rawPhone: string, message: string) {
   const cleanTen = normalizeIndianMobile(rawPhone);
   const target = cleanTen.length === 10 ? `+91${cleanTen}` : `+${VSR_CONSTANTS.PHONE_RAW}`;
-  window.location.href = `sms:${target}?&body=${encodeURIComponent(message)}`;
+  window.location.href = `sms:${target}?body=${encodeURIComponent(message)}`;
 }
 
-export function sendOtpViaSms(rawPhone: string, otpCode: string) {
-  const body = `${VSR_CONSTANTS.BRAND_NAME}: Your 6-digit verification OTP is ${otpCode}. Valid for 2 minutes.`;
+export function sendOtpViaSms(rawPhone: string, otpCode: string, ttlMinutes = 3) {
+  const body = `${VSR_CONSTANTS.BRAND_NAME}: Your 6-digit verification OTP is ${otpCode}. Valid for ${ttlMinutes} minutes.`;
   openSmsToPhone(rawPhone, body);
 }
 
@@ -78,8 +78,23 @@ export function buildUpiUri(amountInr: number, orderNumber: string): string {
   return `upi://pay?${params.toString()}`;
 }
 
+export function isMobileDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+}
+
 export function openUpiPayment(amountInr: number, orderNumber: string) {
-  window.location.href = buildUpiUri(amountInr, orderNumber);
+  const uri = buildUpiUri(amountInr, orderNumber);
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = uri;
+    anchor.rel = 'noopener noreferrer';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  } catch {
+    // Desktop browsers without a UPI handler should rely on the on-screen QR code & UPI ID copy
+  }
 }
 
 export function exportCsvReport(filename: string, headers: string[], rows: Array<Array<string | number>>) {
@@ -122,7 +137,7 @@ export async function notifyBrowserOtp(phoneTenDigits: string, otpCode: string):
     }
     if (permission !== 'granted') return false;
     new Notification(`${VSR_CONSTANTS.BRAND_NAME} • OTP: ${otpCode}`, {
-      body: `Use 6-digit OTP ${otpCode} to verify +91 ${phoneTenDigits}. Valid for 2 minutes.`,
+      body: `Use 6-digit OTP ${otpCode} to verify +91 ${phoneTenDigits}. Valid for 3 minutes.`,
       icon: VSR_ASSETS.logo,
       tag: 'vsr-otp',
     });
@@ -229,6 +244,16 @@ export async function downloadBrandedInvoicePdf(order: Order): Promise<void> {
   doc.text(`${order.houseNo}, ${order.streetLocality}, Kavali - ${order.pinCode}`, 32, y);
   y += 15;
   doc.text(`Payment: ${order.paymentMethod} • ${order.paymentStatus}`, 32, y);
+  if (order.receiptNumber || order.utrNumber) {
+    y += 15;
+    const refs = [
+      order.receiptNumber ? `Receipt: ${order.receiptNumber}` : null,
+      order.utrNumber ? `UTR: ${order.utrNumber}` : null,
+    ]
+      .filter(Boolean)
+      .join('  •  ');
+    doc.text(refs, 32, y);
+  }
 
   // Table Header
   y += 28;

@@ -78,7 +78,32 @@ function createMockDb() {
 }
 
 let dbState = createMockDb();
+let externalFetchHandler = null;
 const originalFetch = globalThis.fetch;
+
+const OTP_ENV_KEYS = [
+  'FAST2SMS_API_KEY',
+  'FAST2SMS_ROUTE',
+  'FAST2SMS_SENDER_ID',
+  'FAST2SMS_TEMPLATE_ID',
+  'MSG91_AUTH_KEY',
+  'MSG91_TEMPLATE_ID',
+  'TWILIO_ACCOUNT_SID',
+  'TWILIO_AUTH_TOKEN',
+  'TWILIO_FROM_NUMBER',
+  'WHATSAPP_CLOUD_TOKEN',
+  'WHATSAPP_PHONE_NUMBER_ID',
+  'WHATSAPP_OTP_TEMPLATE_NAME',
+  'WHATSAPP_OTP_TEMPLATE_LANG',
+  'RESEND_API_KEY',
+  'RESEND_FROM_EMAIL',
+];
+
+function clearOtpEnv() {
+  for (const key of OTP_ENV_KEYS) {
+    delete process.env[key];
+  }
+}
 
 function matchesFilter(row, key, expr) {
   if (expr.startsWith('eq.')) {
@@ -114,7 +139,18 @@ function installFetchMock() {
     const urlStr = String(urlInput);
     const url = new URL(urlStr);
     const method = (init.method || 'GET').toUpperCase();
-    const parsedBody = init.body ? JSON.parse(String(init.body)) : undefined;
+    let parsedBody;
+    if (init.body) {
+      try {
+        parsedBody = JSON.parse(String(init.body));
+      } catch {
+        parsedBody = String(init.body);
+      }
+    }
+
+    if (url.origin !== 'https://mock.supabase.co' && typeof externalFetchHandler === 'function') {
+      return externalFetchHandler(urlStr, init, parsedBody);
+    }
 
     // Handle RPC calls
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
@@ -176,6 +212,15 @@ function installFetchMock() {
 
       if (method === 'PATCH') {
         const matched = applyQuery(tableRows, url.searchParams);
+        if (table === 'payment_transactions' && parsedBody && parsedBody.utr_number) {
+          const nextUtr = String(parsedBody.utr_number);
+          const conflict = tableRows.find(
+            (r) => r.utr_number === nextUtr && !matched.includes(r),
+          );
+          if (conflict) {
+            return new Response(JSON.stringify({ message: 'Duplicate utr_number' }), { status: 409 });
+          }
+        }
         for (const row of matched) {
           for (const [k, v] of Object.entries(parsedBody || {})) {
             if (v !== undefined) row[k] = v;
@@ -290,6 +335,9 @@ before(() => {
 
 beforeEach(() => {
   dbState = createMockDb();
+  externalFetchHandler = null;
+  clearOtpEnv();
+  process.env.SESSION_SIGNING_SECRET = 'session-secret-vsr-test';
   securityLib.resetRateLimitForTests();
 });
 
@@ -762,4 +810,234 @@ test('Subscriptions validate live pricing/PIN zones and customer enquiries enfor
   });
   assert.equal(adminResolve.status, 200);
   assert.equal(dbState.enquiries[0].status, 'Resolved');
+});
+
+test('Multi-channel live OTP: Fast2SMS, WhatsApp template fallback, Resend email fallback, and preview fallback', async () => {
+  // 1) Fast2SMS success omits previewOtp and reports SMS_FAST2SMS
+  process.env.FAST2SMS_API_KEY = 'test-fast2sms-key';
+  const calls = [];
+  externalFetchHandler = async (urlStr, _init, body) => {
+    calls.push({ urlStr, body });
+    if (urlStr.includes('fast2sms.com')) {
+      return new Response(JSON.stringify({ return: true, request_id: 'f2s_1' }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ ok: false }), { status: 500 });
+  };
+  const smsRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_send_otp', phone: '9876543210' },
+  });
+  assert.equal(smsRes.status, 200);
+  assert.equal(smsRes.json.deliveryMode, 'SMS_FAST2SMS');
+  assert.equal(smsRes.json.previewOtp, undefined);
+  assert.equal(calls.length, 1);
+
+  // 2) Fast2SMS failure falls back to WhatsApp Authentication Template
+  process.env.WHATSAPP_CLOUD_TOKEN = 'wa-token';
+  process.env.WHATSAPP_PHONE_NUMBER_ID = '1234567890';
+  process.env.WHATSAPP_OTP_TEMPLATE_NAME = 'vsr_login_otp';
+  const waPayloads = [];
+  externalFetchHandler = async (urlStr, _init, body) => {
+    if (urlStr.includes('fast2sms.com')) {
+      return new Response(JSON.stringify({ return: false, message: 'Quota exceeded' }), { status: 429 });
+    }
+    if (urlStr.includes('graph.facebook.com')) {
+      waPayloads.push(body);
+      return new Response(JSON.stringify({ messages: [{ id: 'wamid.1' }] }), { status: 200 });
+    }
+    return new Response('{}', { status: 500 });
+  };
+  const waRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_send_otp', phone: '9876543212' },
+  });
+  assert.equal(waRes.status, 200);
+  assert.equal(waRes.json.deliveryMode, 'WHATSAPP_CLOUD');
+  assert.equal(waRes.json.previewOtp, undefined);
+  assert.equal(waPayloads.length, 1);
+  assert.equal(waPayloads[0].type, 'template');
+  assert.equal(waPayloads[0].template.name, 'vsr_login_otp');
+
+  // 3) No SMS/WhatsApp configured + email & RESEND_API_KEY sends Email OTP
+  clearOtpEnv();
+  process.env.RESEND_API_KEY = 're_test_key';
+  externalFetchHandler = async (urlStr) => {
+    if (urlStr.includes('api.resend.com')) {
+      return new Response(JSON.stringify({ id: 'email_1' }), { status: 200 });
+    }
+    return new Response('{}', { status: 500 });
+  };
+  const emailRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_send_otp', phone: '9876543213', email: 'ravi@example.com' },
+  });
+  assert.equal(emailRes.status, 200);
+  assert.equal(emailRes.json.deliveryMode, 'EMAIL');
+  assert.equal(emailRes.json.previewOtp, undefined);
+
+  // 4) All configured providers fail -> returns previewOtp and diagnostic deliveryNote
+  process.env.FAST2SMS_API_KEY = 'test-fast2sms-key';
+  externalFetchHandler = async () => new Response(JSON.stringify({ return: false }), { status: 502 });
+  const failRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_send_otp', phone: '9876543214', email: 'ravi@example.com' },
+  });
+  assert.equal(failRes.status, 200);
+  assert.equal(failRes.json.deliveryMode, 'PREVIEW');
+  assert.match(failRes.json.previewOtp, /^\d{6}$/);
+  assert.match(failRes.json.deliveryNote, /error/i);
+});
+
+test('OTP verification falls back to otp_challenges DB row if signing secret rotates across cold starts', async () => {
+  process.env.SESSION_SIGNING_SECRET = 'secret-cold-start-A';
+  const sendRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_send_otp', phone: '9876543215' },
+  });
+  assert.equal(sendRes.status, 200);
+  assert.match(sendRes.json.previewOtp, /^\d{6}$/);
+
+  // Simulate another serverless instance with a rotated ephemeral secret
+  process.env.SESSION_SIGNING_SECRET = 'secret-cold-start-B';
+  const verifyRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: {
+      action: 'customer_verify_otp',
+      phone: '9876543215',
+      otpCode: sendRes.json.previewOtp,
+      challengeToken: sendRes.json.challengeToken,
+      name: 'Cold Start User',
+    },
+  });
+  assert.equal(verifyRes.status, 200);
+  assert.ok(verifyRes.json.token);
+  assert.ok(dbState.otp_challenges[0].consumed_at);
+});
+
+test('Payment switch_to_cod, admin_verify_upi on PENDING + duplicate UTR 409, delivery settlement & multi-item compact idempotencyKey', async () => {
+  const customerToken = await loginCustomer('9876543210');
+  const adminToken = await loginAdmin();
+
+  // Multi-item order with compact alphanumeric idempotencyKey matching StoreContext format
+  const multiRes = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      idempotencyKey: 'idem_9876543210_524201_a1b2c3d4e5f6_123456',
+      customerName: 'Ravi Kumar',
+      houseNo: '10-2',
+      streetLocality: 'Trunk Road',
+      pinCode: '524201',
+      paymentMethod: 'UPI',
+      items: [
+        { productId: 'prod_milk', variantType: 'FULL', quantity: 2 },
+        { productId: 'prod_ghee', variantType: 'HALF', quantity: 1 },
+      ],
+    },
+  });
+  assert.equal(multiRes.status, 201);
+  const upiOrder1 = multiRes.json.orderNumber;
+  assert.equal(multiRes.json.totalInr, 575); // 2*75 + 425
+
+  // Switch PENDING UPI order to COD
+  const toCod = await invokeHandler(paymentsHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: { action: 'switch_to_cod', orderNumber: upiOrder1 },
+  });
+  assert.equal(toCod.status, 200);
+  assert.equal(toCod.json.method, 'COD');
+  assert.equal(toCod.json.status, 'PENDING');
+  assert.equal(dbState.orders.find((o) => o.order_number === upiOrder1).payment_method, 'COD');
+  assert.ok(
+    dbState.order_timeline.some(
+      (t) => t.order_number === upiOrder1 && /Cash on Delivery/i.test(t.note),
+    ),
+  );
+
+  // Advance COD order to DELIVERED -> auto-settles as Paid / Settled
+  for (const nextStatus of ['CONFIRMED', 'PACKED', 'OUT_FOR_DELIVERY', 'DELIVERED']) {
+    const adv = await invokeHandler(ordersHandler, {
+      method: 'PATCH',
+      headers: { authorization: `Bearer ${adminToken}` },
+      body: { action: 'advance_status', orderNumber: upiOrder1, nextStatus },
+    });
+    assert.equal(adv.status, 200);
+  }
+  const deliveredCod = dbState.orders.find((o) => o.order_number === upiOrder1);
+  assert.equal(deliveredCod.payment_status, 'Paid / Settled');
+  assert.equal(deliveredCod.delivery_progress, 1);
+  assert.match(deliveredCod.tracking_checkpoint, /Delivered fresh/i);
+
+  // Create second UPI order: deliver WITHOUT verifying UPI -> must NOT mark Paid / Settled
+  const upiRes2 = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      idempotencyKey: 'idem_9876543210_524201_b2c3d4e5f6a1_123457',
+      customerName: 'Ravi Kumar',
+      houseNo: '10-2',
+      pinCode: '524201',
+      paymentMethod: 'UPI',
+      items: [{ productId: 'prod_milk', variantType: 'FULL', quantity: 1 }],
+    },
+  });
+  assert.equal(upiRes2.status, 201);
+  const upiOrder2 = upiRes2.json.orderNumber;
+
+  let lastAdv;
+  for (const nextStatus of ['CONFIRMED', 'PACKED', 'OUT_FOR_DELIVERY', 'DELIVERED']) {
+    lastAdv = await invokeHandler(ordersHandler, {
+      method: 'PATCH',
+      headers: { authorization: `Bearer ${adminToken}` },
+      body: { action: 'advance_status', orderNumber: upiOrder2, nextStatus },
+    });
+    assert.equal(lastAdv.status, 200);
+  }
+  assert.equal(lastAdv.json.paymentUnverifiedWarning, true);
+  const deliveredUnpaidUpi = dbState.orders.find((o) => o.order_number === upiOrder2);
+  assert.notEqual(deliveredUnpaidUpi.payment_status, 'Paid / Settled');
+  assert.equal(deliveredUnpaidUpi.delivery_progress, 1);
+
+  // Admin can directly verify a PENDING UPI order with a UTR
+  const adminVerify1 = await invokeHandler(paymentsHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${adminToken}` },
+    body: { action: 'admin_verify_upi', orderNumber: upiOrder2, utrNumber: 'UTR554433221100' },
+  });
+  assert.equal(adminVerify1.status, 200);
+  assert.equal(adminVerify1.json.status, 'VERIFIED');
+
+  // Cannot switch an already-VERIFIED UPI order to COD
+  const verifiedToCod = await invokeHandler(paymentsHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: { action: 'switch_to_cod', orderNumber: upiOrder2 },
+  });
+  assert.equal(verifiedToCod.status, 409);
+
+  // Third UPI order: reusing same UTR in admin_verify_upi must return 409
+  const upiRes3 = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      idempotencyKey: 'idem_9876543210_524201_c3d4e5f6a1b2_123458',
+      customerName: 'Ravi Kumar',
+      houseNo: '10-2',
+      pinCode: '524201',
+      paymentMethod: 'UPI',
+      items: [{ productId: 'prod_milk', variantType: 'HALF', quantity: 1 }],
+    },
+  });
+  assert.equal(upiRes3.status, 201);
+  const dupUtrAdmin = await invokeHandler(paymentsHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${adminToken}` },
+    body: {
+      action: 'admin_verify_upi',
+      orderNumber: upiRes3.json.orderNumber,
+      utrNumber: 'UTR554433221100',
+    },
+  });
+  assert.equal(dupUtrAdmin.status, 409);
 });

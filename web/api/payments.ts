@@ -83,7 +83,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     }
 
-    await sbRequest('payment_transactions', {
+    const txPatch = await sbRequest('payment_transactions', {
       method: 'PATCH',
       query: { order_number: `eq.${orderNumber}` },
       body: {
@@ -94,15 +94,31 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         verified_at: status === 'VERIFIED' ? new Date().toISOString() : null,
       },
     });
-    await sbRequest('orders', {
+    if (!txPatch.ok) {
+      return sendJson(res, txPatch.status === 409 ? 409 : 500, {
+        ok: false,
+        error: txPatch.error || 'Failed to update webhook transaction.',
+      });
+    }
+    const ordPatch = await sbRequest('orders', {
       method: 'PATCH',
       query: { order_number: `eq.${orderNumber}` },
       body: {
         payment_status:
-          status === 'VERIFIED' ? 'Paid via UPI (Verified)' : 'Payment Failed (Retry Required)',
+          status === 'VERIFIED'
+            ? utrNumber
+              ? `Paid via UPI (Verified • ${utrNumber})`
+              : 'Paid via UPI (Verified)'
+            : 'Payment Failed (Retry Required)',
         updated_at: new Date().toISOString(),
       },
     });
+    if (!ordPatch.ok) {
+      return sendJson(res, 500, {
+        ok: false,
+        error: ordPatch.error || 'Failed to reconcile order payment status.',
+      });
+    }
 
     await writeAuditLog({
       actorRole: 'WEBHOOK',
@@ -186,20 +202,78 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         return sendJson(res, 409, { ok: false, error: 'Verified payment cannot be marked failed.' });
       }
       const reason = sanitizeText(body.failureReason, 160) || 'UPI payment declined or timed out';
-      await sbRequest('payment_transactions', {
+      const txPatch = await sbRequest('payment_transactions', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
-        body: { status: 'FAILED', failure_reason: reason },
+        body: { status: 'FAILED', failure_reason: reason, signature_verified: false, verified_at: null },
       });
-      await sbRequest('orders', {
+      if (!txPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: txPatch.error || 'Could not update payment status.' });
+      }
+      const ordPatch = await sbRequest('orders', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
-        body: { payment_status: 'Payment Failed (Retry Required)' },
+        body: { payment_status: 'Payment Failed (Retry Required)', updated_at: new Date().toISOString() },
       });
+      if (!ordPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: ordPatch.error || 'Could not update order payment status.' });
+      }
       return sendJson(res, 200, { ok: true, status: 'FAILED' });
     }
 
-    // Customer submitting UPI reference -> UTR_SUBMITTED (pending owner / webhook verification)
+    if (action === 'switch_to_cod') {
+      if (tx?.status === 'VERIFIED') {
+        return sendJson(res, 409, { ok: false, error: 'Already verified UPI payment cannot be switched to COD.' });
+      }
+      if (order.order_status === 'DELIVERED') {
+        return sendJson(res, 409, { ok: false, error: 'Delivered order payment method cannot be switched by customer.' });
+      }
+      const txPatch = await sbRequest('payment_transactions', {
+        method: 'PATCH',
+        query: { order_number: `eq.${orderNumber}` },
+        body: {
+          method: 'COD',
+          status: 'PENDING',
+          utr_number: null,
+          failure_reason: '',
+          signature_verified: false,
+          verified_at: null,
+        },
+      });
+      if (!txPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: txPatch.error || 'Could not switch payment to COD.' });
+      }
+      const ordPatch = await sbRequest('orders', {
+        method: 'PATCH',
+        query: { order_number: `eq.${orderNumber}` },
+        body: {
+          payment_method: 'COD',
+          payment_status: 'Pay on Delivery (Cash / UPI QR)',
+          updated_at: new Date().toISOString(),
+        },
+      });
+      if (!ordPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: ordPatch.error || 'Could not update order to COD.' });
+      }
+      await sbRequest('order_timeline', {
+        method: 'POST',
+        body: {
+          order_number: orderNumber,
+          status: String(order.order_status || 'PLACED'),
+          note: 'Payment method switched to Cash on Delivery (COD)',
+        },
+      });
+      await dispatchBusinessNotification({
+        recipientRole: 'OWNER',
+        recipientContact: '8143713538',
+        eventType: 'PAYMENT_SWITCHED_COD',
+        title: `Order ${orderNumber} Switched to COD`,
+        message: `Collect Rs.${order.total_inr} on delivery (Cash / Rider UPI QR) for ${orderNumber}.`,
+      });
+      return sendJson(res, 200, { ok: true, method: 'COD', status: 'PENDING' });
+    }
+
+    // Customer submitting or updating UPI reference -> UTR_SUBMITTED (pending owner / webhook verification)
     if (action === 'verify_upi_utr' || action === 'submit_upi_utr') {
       if (tx?.status === 'VERIFIED') {
         return sendJson(res, 409, { ok: false, error: 'Payment is already verified for this order.' });
@@ -227,10 +301,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         });
       }
 
-      await sbRequest('payment_transactions', {
+      const txPatch = await sbRequest('payment_transactions', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
         body: {
+          method: 'UPI',
           utr_number: utrNumber,
           status: 'UTR_SUBMITTED',
           signature_verified: false,
@@ -238,14 +313,28 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           verified_at: null,
         },
       });
-      await sbRequest('orders', {
+      if (!txPatch.ok) {
+        const statusCode = txPatch.status === 409 ? 409 : 500;
+        return sendJson(res, statusCode, {
+          ok: false,
+          error:
+            statusCode === 409
+              ? `UTR ${utrNumber} is already linked to another order.`
+              : txPatch.error || 'Could not record UPI reference.',
+        });
+      }
+      const ordPatch = await sbRequest('orders', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
         body: {
+          payment_method: 'UPI',
           payment_status: `UTR Submitted (${utrNumber} • Awaiting Check)`,
           updated_at: new Date().toISOString(),
         },
       });
+      if (!ordPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: ordPatch.error || 'Could not update order payment status.' });
+      }
 
       await dispatchBusinessNotification({
         recipientRole: 'OWNER',
@@ -258,7 +347,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       return sendJson(res, 200, { ok: true, status: 'UTR_SUBMITTED', utrNumber, signatureVerified: false });
     }
 
-    // Owner / Admin reconciles bank credit and marks payment VERIFIED
+    // Owner / Admin reconciles bank credit and marks payment VERIFIED (works for PENDING, FAILED, or UTR_SUBMITTED)
     if (action === 'admin_verify_upi') {
       if (auth.role !== 'ADMIN') {
         return sendJson(res, 403, { ok: false, error: 'Admin authorization required to verify UPI credit.' });
@@ -286,10 +375,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         });
       }
 
-      await sbRequest('payment_transactions', {
+      const txPatch = await sbRequest('payment_transactions', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
         body: {
+          method: 'UPI',
           utr_number: effectiveUtr,
           status: 'VERIFIED',
           signature_verified: true,
@@ -297,14 +387,28 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           verified_at: new Date().toISOString(),
         },
       });
-      await sbRequest('orders', {
+      if (!txPatch.ok) {
+        const statusCode = txPatch.status === 409 ? 409 : 500;
+        return sendJson(res, statusCode, {
+          ok: false,
+          error:
+            statusCode === 409
+              ? `UTR ${effectiveUtr} belongs to another order.`
+              : txPatch.error || 'Could not confirm UPI payment.',
+        });
+      }
+      const ordPatch = await sbRequest('orders', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
         body: {
+          payment_method: 'UPI',
           payment_status: `Paid via UPI (Verified • ${effectiveUtr})`,
           updated_at: new Date().toISOString(),
         },
       });
+      if (!ordPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: ordPatch.error || 'Could not update order payment record.' });
+      }
 
       await writeAuditLog({
         actorRole: auth.role,

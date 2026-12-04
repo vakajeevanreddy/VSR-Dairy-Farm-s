@@ -466,6 +466,13 @@ const OwnerProductEditor: React.FC<{
   const [stock, setStock] = useState(String(product.stockQty));
   const [available, setAvailable] = useState(product.isAvailable);
 
+  useEffect(() => {
+    setFullPrice(String(product.fullPriceInr));
+    setHalfPrice(String(product.halfPriceInr));
+    setStock(String(product.stockQty));
+    setAvailable(product.isAvailable);
+  }, [product.id, product.fullPriceInr, product.halfPriceInr, product.stockQty, product.isAvailable]);
+
   return (
     <div
       style={{
@@ -484,7 +491,7 @@ const OwnerProductEditor: React.FC<{
           Active
         </label>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 0.8fr', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))', gap: 8 }}>
         <div>
           <label className="vsr-label">{product.fullLabel} (₹)</label>
           <input
@@ -512,6 +519,7 @@ const OwnerProductEditor: React.FC<{
           <label className="vsr-label">Stock</label>
           <input
             type="number"
+            min={0}
             className="vsr-input"
             value={stock}
             onChange={(e) => setStock(e.target.value)}
@@ -520,15 +528,18 @@ const OwnerProductEditor: React.FC<{
       </div>
       <button
         type="button"
-        onClick={() =>
+        onClick={() => {
+          const parsedHalf = parseInt(halfPrice, 10);
+          const parsedFull = parseInt(fullPrice, 10);
+          const parsedStock = parseInt(stock, 10);
           void onSave(
             product.id,
-            parseInt(halfPrice, 10) || product.halfPriceInr,
-            parseInt(fullPrice, 10) || product.fullPriceInr,
-            parseInt(stock, 10) ?? product.stockQty,
+            Number.isNaN(parsedHalf) || parsedHalf <= 0 ? product.halfPriceInr : parsedHalf,
+            Number.isNaN(parsedFull) || parsedFull <= 0 ? product.fullPriceInr : parsedFull,
+            Number.isNaN(parsedStock) ? product.stockQty : Math.max(0, parsedStock),
             available,
-          )
-        }
+          );
+        }}
         className="vsr-btn vsr-btn-primary"
         style={{ minHeight: 38 }}
       >

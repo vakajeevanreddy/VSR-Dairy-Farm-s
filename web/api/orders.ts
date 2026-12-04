@@ -522,17 +522,22 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         );
       }
 
-      await sbRequest('orders', {
+      const cancelPatch = await sbRequest('orders', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
         body: {
           order_status: 'CANCELLED',
+          tracking_checkpoint: 'Order cancelled',
           cancellation_reason: reason,
           refund_status: nextRefundStatus,
           delivery_progress: 0,
+          eta_minutes: 0,
           updated_at: new Date().toISOString(),
         },
       });
+      if (!cancelPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: cancelPatch.error || 'Could not cancel order.' });
+      }
       await sbRequest('order_timeline', {
         method: 'POST',
         body: { order_number: orderNumber, status: 'CANCELLED', note: `Cancelled: ${reason}` },
@@ -576,11 +581,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       if (!riderName) {
         return sendJson(res, 400, { ok: false, error: 'Rider name is required.' });
       }
-      await sbRequest('orders', {
+      const assignRes = await sbRequest('orders', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
         body: { rider_name: riderName, rider_phone: riderPhone, updated_at: new Date().toISOString() },
       });
+      if (!assignRes.ok) {
+        return sendJson(res, 500, { ok: false, error: assignRes.error || 'Could not assign rider.' });
+      }
       return sendJson(res, 200, { ok: true });
     }
 
@@ -589,26 +597,38 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         return sendJson(res, 409, { ok: false, error: `Cannot post rider update on ${currentStatus} order.` });
       }
       const checkpoint = sanitizeText(body.checkpoint, 180);
-      const etaMinutes = Math.max(0, Math.round(Number(body.etaMinutes || 0)));
-      const distanceKm = Math.max(0, Number(body.distanceKm || 0));
-      const progress = Math.min(1, Math.max(0, Number(body.progress || 0.5)));
+      if (!checkpoint) {
+        return sendJson(res, 400, { ok: false, error: 'Checkpoint description is required.' });
+      }
+      const etaMinutes = Math.max(0, Math.round(Number(body.etaMinutes ?? 0)));
+      const distanceKm = Math.max(0, Math.round(Number(body.distanceKm ?? 0) * 10) / 10);
+      const progress = Math.min(1, Math.max(0, Number(body.progress ?? 0.5)));
       const riderLat = typeof body.riderLat === 'number' && Number.isFinite(body.riderLat) ? body.riderLat : null;
       const riderLng = typeof body.riderLng === 'number' && Number.isFinite(body.riderLng) ? body.riderLng : null;
+      const riderName = sanitizeText(body.riderName, 80);
+      const riderPhone = sanitizeText(body.riderPhone, 20);
 
-      await sbRequest('orders', {
+      const patchPayload: Record<string, unknown> = {
+        order_status: 'OUT_FOR_DELIVERY',
+        tracking_checkpoint: checkpoint,
+        eta_minutes: etaMinutes,
+        distance_km: distanceKm,
+        delivery_progress: progress,
+        rider_lat: riderLat,
+        rider_lng: riderLng,
+        updated_at: new Date().toISOString(),
+      };
+      if (riderName) patchPayload.rider_name = riderName;
+      if (riderPhone) patchPayload.rider_phone = riderPhone;
+
+      const cpPatch = await sbRequest('orders', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
-        body: {
-          order_status: 'OUT_FOR_DELIVERY',
-          tracking_checkpoint: checkpoint,
-          eta_minutes: etaMinutes,
-          distance_km: distanceKm,
-          delivery_progress: progress,
-          rider_lat: riderLat,
-          rider_lng: riderLng,
-          updated_at: new Date().toISOString(),
-        },
+        body: patchPayload,
       });
+      if (!cpPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: cpPatch.error || 'Could not update rider checkpoint.' });
+      }
       await sbRequest('order_timeline', {
         method: 'POST',
         body: {
@@ -642,32 +662,51 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
 
       const delivered = nextStatus === 'DELIVERED';
+      const currentPayStatus = String(orderRow.payment_status || '');
+      const isUpiVerified = currentPayStatus.includes('Verified');
+      const isCod = orderRow.payment_method === 'COD';
+      // Only COD orders auto-settle on delivery. Unverified UPI orders keep their pending status until reconciled.
       const nextPaymentStatus = delivered
-        ? String(orderRow.payment_status || '').includes('Verified')
-          ? String(orderRow.payment_status)
-          : 'Paid / Settled'
-        : String(orderRow.payment_status);
+        ? isCod
+          ? 'Paid / Settled'
+          : isUpiVerified
+            ? currentPayStatus
+            : currentPayStatus || 'Awaiting UPI Reference (UTR)'
+        : currentPayStatus;
 
-      await sbRequest('orders', {
+      const stageProgress: Record<string, number> = {
+        CONFIRMED: 0.34,
+        PACKED: 0.56,
+        OUT_FOR_DELIVERY: 0.8,
+        DELIVERED: 1,
+        CANCELLED: 0,
+      };
+      const stageCheckpoints: Record<string, string> = {
+        CONFIRMED: 'Sai Baba Temple Hub, Kavali (Order Confirmed)',
+        PACKED: 'Chilled & Packed at Sai Baba Temple Hub, Kavali',
+        OUT_FOR_DELIVERY: 'Dispatched from Sai Baba Temple Hub, Kavali',
+        DELIVERED: 'Delivered fresh at doorstep — Kavali',
+        CANCELLED: 'Order cancelled',
+      };
+
+      const advPatch = await sbRequest('orders', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
         body: {
           order_status: nextStatus,
           payment_status: nextPaymentStatus,
-          eta_minutes: delivered ? 0 : orderRow.eta_minutes,
+          tracking_checkpoint: stageCheckpoints[nextStatus] || String(orderRow.tracking_checkpoint || ''),
+          eta_minutes: delivered || nextStatus === 'CANCELLED' ? 0 : orderRow.eta_minutes,
           distance_km: delivered ? 0 : orderRow.distance_km,
-          delivery_progress: delivered
-            ? 1
-            : nextStatus === 'CANCELLED'
-              ? 0
-              : nextStatus === 'OUT_FOR_DELIVERY'
-                ? 0.8
-                : 0.55,
+          delivery_progress: stageProgress[nextStatus] ?? 0.5,
           updated_at: new Date().toISOString(),
         },
       });
+      if (!advPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: advPatch.error || 'Could not update order status.' });
+      }
 
-      if (delivered && orderRow.payment_method === 'COD') {
+      if (delivered && isCod) {
         await sbRequest('payment_transactions', {
           method: 'PATCH',
           query: { order_number: `eq.${orderNumber}` },
@@ -682,7 +721,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           status: nextStatus,
           note: delivered
             ? 'Delivered fresh — Thanks for shopping! Have a nice day!'
-            : `Updated to ${nextStatus}`,
+            : stageCheckpoints[nextStatus] || `Updated to ${nextStatus}`,
         },
       });
 
@@ -691,9 +730,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         actorSub: auth.sub,
         action: 'ORDER_STATUS_ADVANCED',
         targetId: orderNumber,
-        details: { from: currentStatus, to: nextStatus },
+        details: { from: currentStatus, to: nextStatus, paymentStatus: nextPaymentStatus },
       });
 
+      const assignedRider = String(orderRow.rider_name || 'VSR Rider');
       if (delivered) {
         await Promise.all([
           dispatchBusinessNotification({
@@ -709,11 +749,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             recipientContact: '8143713538',
             eventType: 'OWNER_DELIVERY_ALERT',
             title: `Delivered: ${orderNumber} (Rs.${orderRow.total_inr})`,
-            message: `Order ${orderNumber} for ${orderRow.customer_name} (+91 ${orderRow.customer_phone}) was delivered by ${orderRow.rider_name}. Thanks for shopping! Have a nice day!`,
+            message: `Order ${orderNumber} for ${orderRow.customer_name} (+91 ${orderRow.customer_phone}) was delivered by ${assignedRider}. Payment: ${nextPaymentStatus}.`,
           }),
         ]);
       }
-      return sendJson(res, 200, { ok: true, status: nextStatus });
+      return sendJson(res, 200, {
+        ok: true,
+        status: nextStatus,
+        paymentStatus: nextPaymentStatus,
+        paymentUnverifiedWarning: delivered && !isCod && !isUpiVerified,
+      });
     }
 
     if (action === 'decide_refund') {
@@ -725,7 +770,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       if (orderRow.refund_status === 'PROCESSED' || orderRow.refund_status === 'REJECTED') {
         return sendJson(res, 409, { ok: false, error: 'Refund decision already finalized for this order.' });
       }
-      await sbRequest('orders', {
+      const orderRefundPatch = await sbRequest('orders', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
         body: {
@@ -734,11 +779,17 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           updated_at: new Date().toISOString(),
         },
       });
-      await sbRequest('refund_requests', {
+      if (!orderRefundPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: orderRefundPatch.error || 'Could not update refund status.' });
+      }
+      const reqRefundPatch = await sbRequest('refund_requests', {
         method: 'PATCH',
         query: { order_number: `eq.${orderNumber}` },
         body: { status: decision, admin_note: adminNote, updated_at: new Date().toISOString() },
       });
+      if (!reqRefundPatch.ok) {
+        return sendJson(res, 500, { ok: false, error: reqRefundPatch.error || 'Could not update refund ledger.' });
+      }
       if (decision === 'PROCESSED') {
         await sbRequest('payment_transactions', {
           method: 'PATCH',

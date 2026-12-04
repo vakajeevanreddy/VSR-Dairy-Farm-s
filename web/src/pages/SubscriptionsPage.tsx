@@ -86,7 +86,7 @@ export const SubscriptionsPage: React.FC = () => {
 
   const mySubscriptions = session.isVerified
     ? subscriptions.filter((s) => s.customerPhone === session.phone)
-    : subscriptions;
+    : [];
 
   const zone = findZoneByPinOrArea(pinCode, streetLocality);
 
@@ -569,7 +569,8 @@ export const SubscriptionsPage: React.FC = () => {
 
                   {sub.status === 'ACTIVE' && (
                     <div style={{ fontSize: '0.78rem', color: 'var(--status-success)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                      <CheckCircle2 size={13} /> Scheduled with morning dispatch rider batch ({sub.slot.toLowerCase()} slot).
+                      <CheckCircle2 size={13} /> Scheduled with{' '}
+                      {sub.slot === 'EVENING' ? 'evening (6:00 PM)' : 'morning (6:30 AM)'} dispatch rider batch.
                     </div>
                   )}
                 </div>

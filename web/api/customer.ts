@@ -188,11 +188,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (!isValidEmail(email)) {
       return sendJson(res, 400, { ok: false, error: 'Enter a valid email address.' });
     }
-    await sbRequest('customers', {
+    const upd = await sbRequest('customers', {
       method: 'PATCH',
       query: { phone: `eq.${phone}` },
       body: { full_name: fullName, email, updated_at: new Date().toISOString() },
     });
+    if (!upd.ok) {
+      return sendJson(res, 500, { ok: false, error: upd.error || 'Could not update profile.' });
+    }
     return sendJson(res, 200, { ok: true });
   }
 
@@ -241,6 +244,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         is_default: isDefault,
       },
     });
+    if (!inserted.ok) {
+      return sendJson(res, 500, { ok: false, error: inserted.error || 'Could not save address.' });
+    }
     return sendJson(res, 201, { ok: true, address: inserted.data?.[0] ?? null });
   }
 
@@ -249,10 +255,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (!addressId || !isValidUuid(addressId)) {
       return sendJson(res, 400, { ok: false, error: 'Valid address UUID required.' });
     }
-    await sbRequest('customer_addresses', {
+    const delRes = await sbRequest('customer_addresses', {
       method: 'DELETE',
       query: { id: `eq.${addressId}`, customer_phone: `eq.${phone}` },
     });
+    if (!delRes.ok) {
+      return sendJson(res, 500, { ok: false, error: delRes.error || 'Could not delete address.' });
+    }
     return sendJson(res, 200, { ok: true });
   }
 
@@ -265,25 +274,34 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       query: { select: 'id', customer_phone: `eq.${phone}`, product_id: `eq.${productId}`, limit: '1' },
     });
     if (existing.ok && existing.data && existing.data.length > 0) {
-      await sbRequest('wishlist_items', {
+      const del = await sbRequest('wishlist_items', {
         method: 'DELETE',
         query: { id: `eq.${existing.data[0].id}` },
       });
+      if (!del.ok) {
+        return sendJson(res, 500, { ok: false, error: del.error || 'Could not update wishlist.' });
+      }
       return sendJson(res, 200, { ok: true, saved: false });
     }
-    await sbRequest('wishlist_items', {
+    const ins = await sbRequest('wishlist_items', {
       method: 'POST',
       body: { customer_phone: phone, product_id: productId },
     });
+    if (!ins.ok) {
+      return sendJson(res, 500, { ok: false, error: ins.error || 'Could not save wishlist item.' });
+    }
     return sendJson(res, 200, { ok: true, saved: true });
   }
 
   if (action === 'mark_notifications_read') {
-    await sbRequest('notifications_log', {
+    const readRes = await sbRequest('notifications_log', {
       method: 'PATCH',
       query: { recipient_contact: `eq.${phone}` },
       body: { is_read: true },
     });
+    if (!readRes.ok) {
+      return sendJson(res, 500, { ok: false, error: readRes.error || 'Could not mark alerts read.' });
+    }
     return sendJson(res, 200, { ok: true });
   }
 
