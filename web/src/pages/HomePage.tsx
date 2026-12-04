@@ -46,44 +46,132 @@ export const HomePage: React.FC = () => {
   const [locationMsg, setLocationMsg] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
 
-  // Hero HD farm buffalo carousel (auto-slides left to right every 5 seconds)
-  const [slideIndex, setSlideIndex] = useState(0);
-  const [prevSlideIndex, setPrevSlideIndex] = useState<number | null>(null);
-  const [slideDir, setSlideDir] = useState<'ltr' | 'rtl'>('ltr');
+  // Hero HD farm buffalo carousel (permanently mounted horizontal track sliding left-to-right every 5s)
+  const totalSlides = VSR_FARM_GALLERY.length;
+  // Reversed slots with trailing clone head: [s0, s4, s3, s2, s1, s0] so moving trackPos 5->4->3->2->1->0 glides left-to-right
+  const trackSlides = React.useMemo(
+    () => [VSR_FARM_GALLERY[0], ...[...VSR_FARM_GALLERY].reverse()],
+    [],
+  );
+  const trackCount = trackSlides.length; // 6 slots
+  const [trackPos, setTrackPos] = useState(totalSlides); // 5 -> shows VSR_FARM_GALLERY[0]
+  const [transitionEnabled, setTransitionEnabled] = useState(true);
   const [slideTick, setSlideTick] = useState(0);
   const [isCarouselHovered, setIsCarouselHovered] = useState(false);
   const [isCarouselPaused, setIsCarouselPaused] = useState(false);
-  const slideIndexRef = useRef(0);
+  const trackPosRef = useRef(totalSlides);
+  const wrapTimerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
 
-  const goToSlide = useCallback((targetIndex: number, direction: 'ltr' | 'rtl' = 'ltr') => {
-    const total = VSR_FARM_GALLERY.length;
-    const normalized = ((targetIndex % total) + total) % total;
-    const current = slideIndexRef.current;
-    if (normalized === current) return;
-    slideIndexRef.current = normalized;
-    setPrevSlideIndex(current);
-    setSlideDir(direction);
-    setSlideIndex(normalized);
+  const clearPendingFrames = useCallback(() => {
+    if (wrapTimerRef.current !== null) {
+      window.clearTimeout(wrapTimerRef.current);
+      wrapTimerRef.current = null;
+    }
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, []);
+
+  const snapTrackTo = useCallback(
+    (nextPos: number, afterSnap?: () => void) => {
+      clearPendingFrames();
+      setTransitionEnabled(false);
+      trackPosRef.current = nextPos;
+      setTrackPos(nextPos);
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = window.requestAnimationFrame(() => {
+          setTransitionEnabled(true);
+          if (afterSnap) afterSnap();
+        });
+      });
+    },
+    [clearPendingFrames],
+  );
+
+  const goNext = useCallback(() => {
+    clearPendingFrames();
+    const current = trackPosRef.current;
+    if (current <= 0) {
+      // Safety if triggered mid-clone wrap: snap silently to 5 then slide 5 -> 4
+      snapTrackTo(totalSlides, () => {
+        const next = totalSlides - 1;
+        trackPosRef.current = next;
+        setTrackPos(next);
+        setSlideTick((t) => t + 1);
+      });
+      return;
+    }
+    const next = current - 1;
+    setTransitionEnabled(true);
+    trackPosRef.current = next;
+    setTrackPos(next);
     setSlideTick((t) => t + 1);
-  }, []);
 
-  useEffect(() => {
-    VSR_FARM_GALLERY.forEach((slide) => {
-      const preload = new Image();
-      preload.src = slide.src;
-    });
-  }, []);
+    if (next === 0) {
+      wrapTimerRef.current = window.setTimeout(() => {
+        if (trackPosRef.current === 0) {
+          snapTrackTo(totalSlides);
+        }
+      }, 820);
+    }
+  }, [clearPendingFrames, snapTrackTo, totalSlides]);
+
+  const goPrev = useCallback(() => {
+    clearPendingFrames();
+    const current = trackPosRef.current;
+    if (current >= totalSlides) {
+      snapTrackTo(0, () => {
+        trackPosRef.current = 1;
+        setTrackPos(1);
+        setSlideTick((t) => t + 1);
+      });
+      return;
+    }
+    const next = current + 1;
+    setTransitionEnabled(true);
+    trackPosRef.current = next;
+    setTrackPos(next);
+    setSlideTick((t) => t + 1);
+  }, [clearPendingFrames, snapTrackTo, totalSlides]);
+
+  const goToLogicalSlide = useCallback(
+    (targetIdx: number) => {
+      clearPendingFrames();
+      const normalized = ((targetIdx % totalSlides) + totalSlides) % totalSlides;
+      const currentLogical = trackPosRef.current === 0 ? 0 : totalSlides - trackPosRef.current;
+      if (normalized === currentLogical) return;
+
+      const targetPos = normalized === 0 ? totalSlides : totalSlides - normalized;
+      if (trackPosRef.current === 0 && targetPos !== totalSlides) {
+        snapTrackTo(totalSlides, () => {
+          trackPosRef.current = targetPos;
+          setTrackPos(targetPos);
+          setSlideTick((t) => t + 1);
+        });
+        return;
+      }
+      setTransitionEnabled(true);
+      trackPosRef.current = targetPos;
+      setTrackPos(targetPos);
+      setSlideTick((t) => t + 1);
+    },
+    [clearPendingFrames, snapTrackTo, totalSlides],
+  );
+
+  useEffect(() => () => clearPendingFrames(), [clearPendingFrames]);
 
   useEffect(() => {
     if (isCarouselHovered || isCarouselPaused) return undefined;
     const timer = window.setInterval(() => {
-      goToSlide(slideIndexRef.current + 1, 'ltr');
+      goNext();
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [goToSlide, isCarouselHovered, isCarouselPaused]);
+  }, [goNext, isCarouselHovered, isCarouselPaused]);
 
+  const slideIndex = trackPos === 0 ? 0 : totalSlides - trackPos;
   const currentSlide = VSR_FARM_GALLERY[slideIndex] || VSR_FARM_GALLERY[0];
-  const outgoingSlide = prevSlideIndex !== null ? VSR_FARM_GALLERY[prevSlideIndex] : null;
 
   const matchedZone = findZoneByPinOrArea(pinInput);
 
@@ -271,51 +359,49 @@ export const HomePage: React.FC = () => {
             aria-roledescription="carousel"
             aria-label="VSR Dairy Farms natural buffalo & farm photo gallery"
           >
-            {/* Outgoing slide gliding out cleanly */}
-            {outgoingSlide && (
-              <img
-                key={`out-${outgoingSlide.id}-${slideTick}`}
-                src={outgoingSlide.src}
-                alt=""
-                aria-hidden="true"
-                decoding="async"
-                className={slideDir === 'ltr' ? 'vsr-carousel-exit-right' : 'vsr-carousel-exit-left'}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  display: 'block',
-                  zIndex: 1,
-                }}
-              />
-            )}
-
-            {/* Incoming active HD buffalo/farm photo sliding left to right every 5s */}
-            <img
-              key={`in-${currentSlide.id}-${slideTick}`}
-              src={currentSlide.src}
-              alt={currentSlide.alt}
-              fetchPriority={slideIndex === 0 ? 'high' : 'auto'}
-              decoding="async"
-              className={
-                prevSlideIndex === null
-                  ? undefined
-                  : slideDir === 'ltr'
-                    ? 'vsr-carousel-enter-ltr'
-                    : 'vsr-carousel-enter-rtl'
-              }
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                display: 'block',
-                zIndex: 2,
+            {/* Permanently mounted 6-slot horizontal track gliding cleanly left-to-right */}
+            <div
+              onTransitionEnd={() => {
+                if (trackPosRef.current === 0) {
+                  snapTrackTo(totalSlides);
+                }
               }}
-            />
+              style={{
+                display: 'flex',
+                width: `${trackCount * 100}%`,
+                height: '100%',
+                transform: `translate3d(-${(trackPos * 100) / trackCount}%, 0, 0)`,
+                transition: transitionEnabled
+                  ? 'transform 0.78s cubic-bezier(0.22, 1, 0.36, 1)'
+                  : 'none',
+                willChange: 'transform',
+              }}
+            >
+              {trackSlides.map((slide, slotIdx) => (
+                <div
+                  key={`${slide.id}-slot-${slotIdx}`}
+                  style={{
+                    width: `${100 / trackCount}%`,
+                    height: '100%',
+                    flexShrink: 0,
+                  }}
+                >
+                  <img
+                    src={slide.src}
+                    alt={slotIdx === 0 ? '' : slide.alt}
+                    aria-hidden={slotIdx === 0 ? 'true' : undefined}
+                    fetchPriority={slotIdx === totalSlides ? 'high' : 'auto'}
+                    decoding="sync"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      display: 'block',
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
 
             {/* Subtle legibility gradient */}
             <div
@@ -413,7 +499,7 @@ export const HomePage: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <button
                   type="button"
-                  onClick={() => goToSlide(slideIndex - 1, 'rtl')}
+                  onClick={goPrev}
                   aria-label="Previous dairy farm photo"
                   style={{
                     minWidth: 40,
@@ -432,7 +518,7 @@ export const HomePage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => goToSlide(slideIndex + 1, 'ltr')}
+                  onClick={goNext}
                   aria-label="Next dairy farm photo"
                   style={{
                     minWidth: 40,
@@ -478,7 +564,7 @@ export const HomePage: React.FC = () => {
                     role="tab"
                     aria-selected={isActive}
                     aria-label={`Show ${slide.title}`}
-                    onClick={() => goToSlide(idx, idx >= slideIndex ? 'ltr' : 'rtl')}
+                    onClick={() => goToLogicalSlide(idx)}
                     style={{
                       width: isActive ? 22 : 8,
                       height: 8,
@@ -511,6 +597,82 @@ export const HomePage: React.FC = () => {
               />
             )}
           </div>
+        </div>
+
+        {/* 5-Photo HD Farm & Buffalo Thumbnail Selector Strip */}
+        <div
+          className="vsr-farm-thumb-strip"
+          aria-label="VSR Dairy Farms natural buffalo gallery thumbnails"
+        >
+          {VSR_FARM_GALLERY.map((slide, idx) => {
+            const isActive = idx === slideIndex;
+            return (
+              <button
+                key={`thumb-${slide.id}`}
+                type="button"
+                className="vsr-farm-thumb-btn"
+                onClick={() => goToLogicalSlide(idx)}
+                aria-current={isActive ? 'true' : undefined}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 9,
+                  padding: 6,
+                  minHeight: 54,
+                  borderRadius: 12,
+                  border: isActive
+                    ? '1.5px solid #ff8a2b'
+                    : '1px solid var(--glass-border)',
+                  background: isActive
+                    ? 'rgba(255, 138, 43, 0.14)'
+                    : 'var(--chip-bg)',
+                  color: 'var(--text-primary)',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  transition: 'border-color 0.2s ease, background-color 0.2s ease',
+                }}
+              >
+                <img
+                  src={slide.src}
+                  alt={slide.title}
+                  decoding="sync"
+                  style={{
+                    width: 56,
+                    height: 40,
+                    objectFit: 'cover',
+                    borderRadius: 8,
+                    flexShrink: 0,
+                    display: 'block',
+                  }}
+                />
+                <span style={{ minWidth: 0 }}>
+                  <span
+                    style={{
+                      display: 'block',
+                      fontSize: '0.74rem',
+                      fontWeight: 800,
+                      color: isActive ? 'var(--accent-primary)' : 'var(--text-primary)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {slide.title}
+                  </span>
+                  <span
+                    style={{
+                      display: 'block',
+                      fontSize: '0.68rem',
+                      color: 'var(--text-muted)',
+                      marginTop: 1,
+                    }}
+                  >
+                    Photo {idx + 1} / {totalSlides}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </section>
 

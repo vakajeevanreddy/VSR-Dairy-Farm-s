@@ -501,6 +501,28 @@ textarea:focus-visible,
   animation: vsrSlideTimer 5s linear forwards;
 }
 
+.vsr-farm-thumb-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--glass-border);
+  background: rgba(8, 16, 30, 0.14);
+}
+
+@media (max-width: 760px) {
+  .vsr-farm-thumb-strip {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 10px 12px;
+  }
+  .vsr-farm-thumb-btn {
+    flex: 0 0 148px;
+    scroll-snap-align: start;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;
