@@ -67,6 +67,12 @@ export function sendDeliveryAlertToOwnerWhatsApp(order: Order) {
   openWhatsAppSupport(msg);
 }
 
+export function sharePaymentConfirmationWhatsApp(order: Order, utr?: string) {
+  const refLine = utr ? `UTR / Ref: *${utr}*` : 'UTR / Ref: (Attaching payment screenshot)';
+  const msg = `*${VSR_CONSTANTS.BRAND_NAME}* — UPI Payment Confirmation\nOrder ID: *${order.orderNumber}*\nCustomer: ${order.customerName} (+91 ${order.customerPhone})\nAmount Paid: *₹${order.totalInr}* to ${VSR_CONSTANTS.UPI_ID}\n${refLine}\nPlease confirm my payment.`;
+  openWhatsAppSupport(msg);
+}
+
 export function buildUpiUri(amountInr: number, orderNumber: string): string {
   const params = new URLSearchParams({
     pa: VSR_CONSTANTS.UPI_ID,

@@ -21,6 +21,12 @@ import {
   verifyOtpChallengeToken,
   verifyPasscodeHash,
 } from './_lib/security';
+import { dispatchBusinessNotification } from './_lib/notifications';
+import {
+  getConfiguredOtpSmsProviders,
+  getConfiguredTransactionalSmsProviders,
+  sendOtpSms,
+} from './_lib/sms';
 import { getSupabaseConfig, sbRequest, writeAuditLog } from './_lib/supabase';
 
 interface AdminConfigRow {
@@ -42,6 +48,7 @@ interface OtpChallengeRow {
 
 type OtpDeliveryMode =
   | 'SMS_FAST2SMS'
+  | 'SMS_TWOFACTOR'
   | 'SMS_MSG91'
   | 'SMS_TWILIO'
   | 'WHATSAPP_CLOUD'
@@ -83,103 +90,14 @@ function extractChallengeIdUnsafe(token: string): string | undefined {
   }
 }
 
-async function sendFast2SmsOtp(phoneTenDigits: string, otpCode: string): Promise<{ ok: boolean; reason?: string }> {
-  const apiKey = (process.env.FAST2SMS_API_KEY || '').trim();
-  if (!apiKey) return { ok: false };
-  const route = (process.env.FAST2SMS_ROUTE || 'otp').trim().toLowerCase();
-  const senderId = (process.env.FAST2SMS_SENDER_ID || '').trim();
-  const templateId = (process.env.FAST2SMS_TEMPLATE_ID || '').trim();
-  const payload: Record<string, string> =
-    route === 'dlt' && senderId && templateId
-      ? {
-          route: 'dlt',
-          sender_id: senderId,
-          message: templateId,
-          variables_values: otpCode,
-          numbers: phoneTenDigits,
-        }
-      : route === 'q'
-        ? {
-            route: 'q',
-            message: `VSR Dairy Farms OTP is ${otpCode}. Valid for 3 minutes. Do not share this code.`,
-            numbers: phoneTenDigits,
-          }
-        : {
-            route: 'otp',
-            variables_values: otpCode,
-            numbers: phoneTenDigits,
-          };
+async function extractMetaError(resp: Response): Promise<string> {
   try {
-    const resp = await fetch('https://www.fast2sms.com/dev/bulkV2', {
-      method: 'POST',
-      headers: {
-        authorization: apiKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined,
-    });
-    if (resp.ok) return { ok: true };
-    return { ok: false, reason: `Fast2SMS HTTP ${resp.status}` };
+    const text = await resp.text();
+    if (!text.trim()) return `HTTP ${resp.status}`;
+    const parsed = JSON.parse(text) as { error?: { message?: string } };
+    return parsed?.error?.message ? String(parsed.error.message).slice(0, 140) : `HTTP ${resp.status}`;
   } catch {
-    return { ok: false, reason: 'Fast2SMS network timeout' };
-  }
-}
-
-async function sendMsg91Otp(phoneTenDigits: string, otpCode: string): Promise<{ ok: boolean; reason?: string }> {
-  const authKey = (process.env.MSG91_AUTH_KEY || '').trim();
-  const templateId = (process.env.MSG91_TEMPLATE_ID || '').trim();
-  if (!authKey || !templateId) return { ok: false };
-  try {
-    const resp = await fetch('https://control.msg91.com/api/v5/otp', {
-      method: 'POST',
-      headers: {
-        authkey: authKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        template_id: templateId,
-        mobile: `91${phoneTenDigits}`,
-        otp: otpCode,
-        otp_expiry: 3,
-      }),
-      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined,
-    });
-    if (resp.ok) return { ok: true };
-    return { ok: false, reason: `MSG91 HTTP ${resp.status}` };
-  } catch {
-    return { ok: false, reason: 'MSG91 network timeout' };
-  }
-}
-
-async function sendTwilioSmsOtp(phoneTenDigits: string, otpCode: string): Promise<{ ok: boolean; reason?: string }> {
-  const accountSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
-  const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
-  const fromNumber = (process.env.TWILIO_FROM_NUMBER || '').trim();
-  if (!accountSid || !authToken || !fromNumber) return { ok: false };
-  try {
-    const form = new URLSearchParams({
-      To: `+91${phoneTenDigits}`,
-      From: fromNumber,
-      Body: `VSR Dairy Farms login OTP: ${otpCode}. Valid for 3 minutes. Do not share this code.`,
-    });
-    const basicAuth = Buffer.from(`${accountSid}:${authToken}`, 'utf8').toString('base64');
-    const resp = await fetch(
-      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${basicAuth}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: form.toString(),
-        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined,
-      },
-    );
-    if (resp.ok) return { ok: true };
-    return { ok: false, reason: `Twilio HTTP ${resp.status}` };
-  } catch {
-    return { ok: false, reason: 'Twilio network timeout' };
+    return `HTTP ${resp.status}`;
   }
 }
 
@@ -190,55 +108,86 @@ async function sendWhatsAppOtp(phoneTenDigits: string, otpCode: string): Promise
 
   const templateName = (process.env.WHATSAPP_OTP_TEMPLATE_NAME || '').trim();
   const templateLang = (process.env.WHATSAPP_OTP_TEMPLATE_LANG || 'en_US').trim();
+  const includeUrlButton = (process.env.WHATSAPP_OTP_TEMPLATE_HAS_BUTTON || '').trim().toLowerCase() === 'true';
+  const endpoint = `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`;
+  const timeout = () =>
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(7000)
+      : undefined;
 
-  // Meta WhatsApp Cloud API requires an approved Authentication Template for business-initiated OTPs.
-  const bodyPayload = templateName
-    ? {
-        messaging_product: 'whatsapp',
-        to: `91${phoneTenDigits}`,
-        type: 'template',
-        template: {
-          name: templateName,
-          language: { code: templateLang },
-          components: [
-            {
-              type: 'body',
-              parameters: [{ type: 'text', text: otpCode }],
-            },
+  const buildTemplatePayload = (withButton: boolean) => ({
+    messaging_product: 'whatsapp',
+    to: `91${phoneTenDigits}`,
+    type: 'template',
+    template: {
+      name: templateName,
+      language: { code: templateLang },
+      components: withButton
+        ? [
+            { type: 'body', parameters: [{ type: 'text', text: otpCode }] },
             {
               type: 'button',
               sub_type: 'url',
               index: '0',
               parameters: [{ type: 'text', text: otpCode }],
             },
-          ],
+          ]
+        : [{ type: 'body', parameters: [{ type: 'text', text: otpCode }] }],
+    },
+  });
+
+  // Meta WhatsApp Cloud API requires an approved Authentication Template for business-initiated OTPs.
+  try {
+    if (templateName) {
+      const firstResp = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
         },
+        body: JSON.stringify(buildTemplatePayload(includeUrlButton)),
+        signal: timeout(),
+      });
+      if (firstResp.ok) return { ok: true };
+      const firstErr = await extractMetaError(firstResp);
+
+      // Auto-retry toggling button component on HTTP 400 parameter mismatch
+      if (firstResp.status === 400) {
+        const retryResp = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(buildTemplatePayload(!includeUrlButton)),
+          signal: timeout(),
+        });
+        if (retryResp.ok) return { ok: true };
       }
-    : {
+      return { ok: false, reason: `WhatsApp template: ${firstErr}` };
+    }
+
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
         messaging_product: 'whatsapp',
         to: `91${phoneTenDigits}`,
         type: 'text',
         text: {
           body: `VSR Dairy Farms login OTP: ${otpCode}. Valid for 3 minutes. Do not share this code with anyone.`,
         },
-      };
-
-  try {
-    const resp = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(bodyPayload),
-      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined,
+      }),
+      signal: timeout(),
     });
     if (resp.ok) return { ok: true };
+    const errDetail = await extractMetaError(resp);
     return {
       ok: false,
-      reason: templateName
-        ? `WhatsApp template rejected (HTTP ${resp.status})`
-        : `WhatsApp HTTP ${resp.status} — set WHATSAPP_OTP_TEMPLATE_NAME for new customers`,
+      reason: `WhatsApp: ${errDetail} — set WHATSAPP_OTP_TEMPLATE_NAME for new customers`,
     };
   } catch {
     return { ok: false, reason: 'WhatsApp Cloud network timeout' };
@@ -276,50 +225,16 @@ async function dispatchLiveOtp(
   otpCode: string,
   email: string,
 ): Promise<OtpDispatchResult> {
-  const failures: string[] = [];
-
-  if ((process.env.FAST2SMS_API_KEY || '').trim()) {
-    const r = await sendFast2SmsOtp(phoneTenDigits, otpCode);
-    if (r.ok) {
-      return {
-        sent: true,
-        mode: 'SMS_FAST2SMS',
-        channelLabel: 'Live SMS',
-        note: `OTP sent via SMS to +91 ${phoneTenDigits}. Valid for 3 minutes.`,
-      };
-    }
-    if (r.reason) failures.push(r.reason);
+  const smsResult = await sendOtpSms(phoneTenDigits, otpCode);
+  if (smsResult.sent && smsResult.mode) {
+    return {
+      sent: true,
+      mode: smsResult.mode,
+      channelLabel: smsResult.provider ? `Live SMS (${smsResult.provider})` : 'Live SMS',
+      note: `OTP sent via SMS to +91 ${phoneTenDigits}. Valid for 3 minutes.`,
+    };
   }
-
-  if ((process.env.MSG91_AUTH_KEY || '').trim() && (process.env.MSG91_TEMPLATE_ID || '').trim()) {
-    const r = await sendMsg91Otp(phoneTenDigits, otpCode);
-    if (r.ok) {
-      return {
-        sent: true,
-        mode: 'SMS_MSG91',
-        channelLabel: 'Live SMS',
-        note: `OTP sent via SMS to +91 ${phoneTenDigits}. Valid for 3 minutes.`,
-      };
-    }
-    if (r.reason) failures.push(r.reason);
-  }
-
-  if (
-    (process.env.TWILIO_ACCOUNT_SID || '').trim() &&
-    (process.env.TWILIO_AUTH_TOKEN || '').trim() &&
-    (process.env.TWILIO_FROM_NUMBER || '').trim()
-  ) {
-    const r = await sendTwilioSmsOtp(phoneTenDigits, otpCode);
-    if (r.ok) {
-      return {
-        sent: true,
-        mode: 'SMS_TWILIO',
-        channelLabel: 'Live SMS',
-        note: `OTP sent via SMS to +91 ${phoneTenDigits}. Valid for 3 minutes.`,
-      };
-    }
-    if (r.reason) failures.push(r.reason);
-  }
+  const failures: string[] = [...smsResult.failures];
 
   if ((process.env.WHATSAPP_CLOUD_TOKEN || '').trim() && (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim()) {
     const r = await sendWhatsAppOtp(phoneTenDigits, otpCode);
@@ -380,13 +295,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       });
       adminClaimed = Boolean(cfg.ok && cfg.data && cfg.data.length > 0);
     }
-    const smsOtpConfigured = Boolean(
-      (process.env.FAST2SMS_API_KEY || '').trim() ||
-        ((process.env.MSG91_AUTH_KEY || '').trim() && (process.env.MSG91_TEMPLATE_ID || '').trim()) ||
-        ((process.env.TWILIO_ACCOUNT_SID || '').trim() &&
-          (process.env.TWILIO_AUTH_TOKEN || '').trim() &&
-          (process.env.TWILIO_FROM_NUMBER || '').trim()),
-    );
+    const smsOtpProviders = getConfiguredOtpSmsProviders();
+    const transactionalSmsProviders = getConfiguredTransactionalSmsProviders();
     return sendJson(res, 200, {
       ok: true,
       authenticated: Boolean(auth),
@@ -394,8 +304,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       sub: auth?.sub ?? null,
       adminConfigured: adminClaimed,
       supabaseConfigured: db.configured,
-      smsOtpConfigured,
+      smsOtpConfigured: smsOtpProviders.length > 0,
+      smsOtpProviders,
+      transactionalSmsConfigured: transactionalSmsProviders.length > 0,
       whatsappConfigured: Boolean(process.env.WHATSAPP_CLOUD_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
+      whatsappTemplateConfigured: Boolean((process.env.WHATSAPP_OTP_TEMPLATE_NAME || '').trim()),
+      emailConfigured: Boolean((process.env.RESEND_API_KEY || '').trim()),
+      razorpayConfigured: Boolean(
+        (process.env.RAZORPAY_KEY_ID || '').trim() && (process.env.RAZORPAY_KEY_SECRET || '').trim(),
+      ),
       sessionSecretConfigured: Boolean((process.env.SESSION_SIGNING_SECRET || '').trim()),
     });
   }
@@ -691,6 +608,62 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
     const token = signSessionToken({ sub: 'CH. Harish', role: 'ADMIN' }, 60 * 60 * 12);
     return sendJson(res, 200, { ok: true, token, role: 'ADMIN' });
+  }
+
+  if (action === 'admin_test_notification') {
+    const auth = verifyBearerToken(req);
+    if (!auth) {
+      return sendJson(res, 401, { ok: false, error: 'Admin authentication required.' });
+    }
+    if (auth.role !== 'ADMIN') {
+      return sendJson(res, 403, { ok: false, error: 'Only Owner/Admin can run live notification tests.' });
+    }
+    const testLimit = checkRateLimit(`auth:admin_test:${clientIp}`, 5, 10 * 60_000);
+    if (!testLimit.allowed) {
+      return sendRateLimitExceeded(res, testLimit.retryAfterSeconds);
+    }
+
+    const phone = normalizeIndianPhone(body.phone);
+    const email = sanitizeText(body.email, 140);
+    const kind = body.kind === 'OTP' ? 'OTP' : 'DELIVERY';
+    if (!isValidIndianPhone(phone)) {
+      return sendJson(res, 400, { ok: false, error: 'Enter a valid 10-digit Indian mobile number.' });
+    }
+    if (!isValidEmail(email)) {
+      return sendJson(res, 400, { ok: false, error: 'Enter a valid email address or leave blank.' });
+    }
+
+    if (kind === 'OTP') {
+      const sampleOtp = generateCryptographicOtp();
+      const dispatch = await dispatchLiveOtp(phone, sampleOtp, email);
+      return sendJson(res, 200, {
+        ok: true,
+        kind: 'OTP',
+        sent: dispatch.sent,
+        mode: dispatch.mode,
+        channelLabel: dispatch.channelLabel,
+        note: dispatch.note,
+      });
+    }
+
+    const result = await dispatchBusinessNotification({
+      recipientRole: 'CUSTOMER',
+      recipientContact: phone,
+      recipientEmail: email || undefined,
+      eventType: 'ORDER_DELIVERED',
+      title: 'Test Delivery Alert — VSR Dairy Farms',
+      message:
+        'Test alert: Your VSR Dairy Farms Kavali delivery message pipeline is live! Morning 6:30 AM & Evening 6:00 PM batches.',
+      templateParams: ['Customer', 'VSR-TEST', '150', 'VSR Rider'],
+      smsTemplateVars: { var1: 'VSR-TEST', var2: '150' },
+    });
+
+    return sendJson(res, 200, {
+      ok: true,
+      kind: 'DELIVERY',
+      sent: result.anyLiveSent,
+      result,
+    });
   }
 
   return sendJson(res, 400, { ok: false, error: 'Unsupported auth action' });

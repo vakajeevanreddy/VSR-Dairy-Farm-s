@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { applyApiHeaders, sendJson } from './_lib/security';
+import { getConfiguredOtpSmsProviders, getConfiguredTransactionalSmsProviders } from './_lib/sms';
 import { getSupabaseConfig, sbRequest } from './_lib/supabase';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
@@ -14,18 +15,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     dbReachable = ping.ok;
   }
 
-  const smsProviders: string[] = [];
-  if ((process.env.FAST2SMS_API_KEY || '').trim()) smsProviders.push('fast2sms');
-  if ((process.env.MSG91_AUTH_KEY || '').trim() && (process.env.MSG91_TEMPLATE_ID || '').trim()) {
-    smsProviders.push('msg91');
-  }
-  if (
-    (process.env.TWILIO_ACCOUNT_SID || '').trim() &&
-    (process.env.TWILIO_AUTH_TOKEN || '').trim() &&
-    (process.env.TWILIO_FROM_NUMBER || '').trim()
-  ) {
-    smsProviders.push('twilio');
-  }
+  const smsProviders = getConfiguredOtpSmsProviders();
+  const transactionalSmsProviders = getConfiguredTransactionalSmsProviders();
+  const razorpayConfigured = Boolean(
+    (process.env.RAZORPAY_KEY_ID || '').trim() && (process.env.RAZORPAY_KEY_SECRET || '').trim(),
+  );
 
   sendJson(res, 200, {
     ok: true,
@@ -34,9 +28,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     supabaseReachable: dbReachable,
     smsOtpConfigured: smsProviders.length > 0,
     smsOtpProviders: smsProviders,
+    transactionalSmsConfigured: transactionalSmsProviders.length > 0,
+    transactionalSmsProviders,
     whatsappCloudConfigured: Boolean(process.env.WHATSAPP_CLOUD_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
     whatsappTemplateConfigured: Boolean((process.env.WHATSAPP_OTP_TEMPLATE_NAME || '').trim()),
+    whatsappOrderTemplateConfigured: Boolean((process.env.WHATSAPP_ORDER_TEMPLATE_NAME || '').trim()),
+    whatsappDeliveredTemplateConfigured: Boolean((process.env.WHATSAPP_DELIVERED_TEMPLATE_NAME || '').trim()),
     emailConfigured: Boolean((process.env.RESEND_API_KEY || '').trim()),
+    razorpayConfigured,
+    razorpayWebhookConfigured: Boolean((process.env.RAZORPAY_WEBHOOK_SECRET || '').trim()),
     sessionSecretConfigured: Boolean((process.env.SESSION_SIGNING_SECRET || '').trim()),
     adminEnvConfigured: Boolean((process.env.ADMIN_PASSCODE || '').trim()),
     webhookSecretConfigured: Boolean((process.env.WEBHOOK_SIGNING_SECRET || '').trim()),

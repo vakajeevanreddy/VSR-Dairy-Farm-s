@@ -326,7 +326,7 @@ export function applyApiHeaders(
     res.setHeader('Vary', 'Origin');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, X-Requested-With, X-VSR-Signature',
+      'Content-Type, Authorization, X-Requested-With, X-VSR-Signature, X-Razorpay-Signature',
     );
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   }

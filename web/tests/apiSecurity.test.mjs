@@ -1041,3 +1041,158 @@ test('Payment switch_to_cod, admin_verify_upi on PENDING + duplicate UTR 409, de
   });
   assert.equal(dupUtrAdmin.status, 409);
 });
+
+test('2Factor.in SMS OTP and Razorpay live order verification + HTTP POST webhook reconciliation', async () => {
+  // 1) 2Factor.in SMS OTP dispatch
+  process.env.TWOFACTOR_API_KEY = 'tf-test-key';
+  externalFetchHandler = async (urlStr) => {
+    if (urlStr.includes('2factor.in')) {
+      return new Response(JSON.stringify({ Status: 'Success', Details: 'sess-123' }), { status: 200 });
+    }
+    return new Response('{}', { status: 500 });
+  };
+  const tfRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_send_otp', phone: '9876543219' },
+  });
+  assert.equal(tfRes.status, 200);
+  assert.equal(tfRes.json.deliveryMode, 'SMS_TWOFACTOR');
+  assert.equal(tfRes.json.previewOtp, undefined);
+
+  delete process.env.TWOFACTOR_API_KEY;
+  externalFetchHandler = null;
+
+  // 2) Razorpay create order + verify_razorpay_payment HMAC
+  process.env.RAZORPAY_KEY_ID = 'rzp_live_testkey';
+  process.env.RAZORPAY_KEY_SECRET = 'rzp_secret_vsr_test';
+  process.env.RAZORPAY_WEBHOOK_SECRET = 'rzp_webhook_secret_vsr_test';
+
+  const customerToken = await loginCustomer('9876543210');
+  const ordRes = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      idempotencyKey: 'idem_9876543210_524201_rzporder0001_999',
+      customerName: 'Ravi Kumar',
+      houseNo: '14-8',
+      pinCode: '524201',
+      paymentMethod: 'UPI',
+      items: [{ productId: 'prod_milk', variantType: 'FULL', quantity: 2 }],
+    },
+  });
+  assert.equal(ordRes.status, 201);
+  const orderNum1 = ordRes.json.orderNumber;
+
+  externalFetchHandler = async (urlStr) => {
+    if (urlStr === 'https://api.razorpay.com/v1/orders') {
+      return new Response(
+        JSON.stringify({ id: 'order_TestRzp12345', amount: 15000, currency: 'INR' }),
+        { status: 200 },
+      );
+    }
+    if (urlStr.startsWith('https://api.razorpay.com/v1/payments/pay_TestPay12345')) {
+      return new Response(
+        JSON.stringify({
+          id: 'pay_TestPay12345',
+          order_id: 'order_TestRzp12345',
+          amount: 15000,
+          status: 'captured',
+          notes: { orderNumber: orderNum1 },
+        }),
+        { status: 200 },
+      );
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const createRzp = await invokeHandler(paymentsHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: { action: 'create_razorpay_order', orderNumber: orderNum1 },
+  });
+  assert.equal(createRzp.status, 200);
+  assert.equal(createRzp.json.razorpayOrderId, 'order_TestRzp12345');
+  assert.equal(createRzp.json.amountPaise, 15000);
+
+  const validSig = crypto
+    .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+    .update('order_TestRzp12345|pay_TestPay12345')
+    .digest('hex');
+
+  const verifyRzp = await invokeHandler(paymentsHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      action: 'verify_razorpay_payment',
+      orderNumber: orderNum1,
+      razorpayOrderId: 'order_TestRzp12345',
+      razorpayPaymentId: 'pay_TestPay12345',
+      razorpaySignature: validSig,
+    },
+  });
+  assert.equal(verifyRzp.status, 200);
+  assert.equal(verifyRzp.json.status, 'VERIFIED');
+  assert.equal(verifyRzp.json.signatureVerified, true);
+
+  // 3) Real Razorpay webhook delivered via HTTP POST (Razorpay standard)
+  const ordRes2 = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      idempotencyKey: 'idem_9876543210_524201_rzporder0002_999',
+      customerName: 'Ravi Kumar',
+      houseNo: '14-8',
+      pinCode: '524201',
+      paymentMethod: 'UPI',
+      items: [{ productId: 'prod_ghee', variantType: 'HALF', quantity: 1 }],
+    },
+  });
+  assert.equal(ordRes2.status, 201);
+  const orderNum2 = ordRes2.json.orderNumber;
+
+  const webhookRaw = JSON.stringify({
+    event: 'payment.captured',
+    payload: {
+      payment: {
+        entity: {
+          id: 'pay_PostHook98765',
+          amount: 42500,
+          notes: { orderNumber: orderNum2 },
+        },
+      },
+    },
+  });
+
+  // Invalid POST webhook signature rejected with 401
+  const badHook = await invokeHandler(paymentsHandler, {
+    method: 'POST',
+    headers: {
+      origin: 'https://api.razorpay.com',
+      'x-razorpay-signature': '0000000000000000000000000000000000000000000000000000000000000000',
+    },
+    body: webhookRaw,
+  });
+  assert.equal(badHook.status, 401);
+
+  // Valid POST webhook reconciles order payment automatically
+  const hookSig = crypto
+    .createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET)
+    .update(webhookRaw)
+    .digest('hex');
+  const okHook = await invokeHandler(paymentsHandler, {
+    method: 'POST',
+    headers: {
+      origin: 'https://api.razorpay.com',
+      'x-razorpay-signature': hookSig,
+    },
+    body: webhookRaw,
+  });
+  assert.equal(okHook.status, 200);
+  assert.equal(okHook.json.status, 'VERIFIED');
+  assert.equal(okHook.json.paymentId, 'pay_PostHook98765');
+
+  delete process.env.RAZORPAY_KEY_ID;
+  delete process.env.RAZORPAY_KEY_SECRET;
+  delete process.env.RAZORPAY_WEBHOOK_SECRET;
+});
+

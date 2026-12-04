@@ -734,15 +734,28 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       });
 
       const assignedRider = String(orderRow.rider_name || 'VSR Rider');
+      const assignedRiderPhone = String(orderRow.rider_phone || '8143713538');
+      let deliveryAlerts: Record<string, unknown> | undefined;
+
       if (delivered) {
-        await Promise.all([
+        const [customerAlert, ownerAlert] = await Promise.all([
           dispatchBusinessNotification({
             recipientRole: 'CUSTOMER',
             recipientContact: String(orderRow.customer_phone),
             recipientEmail: String(orderRow.customer_email || ''),
             eventType: 'ORDER_DELIVERED',
             title: `Order ${orderNumber} Delivered!`,
-            message: `Hi ${orderRow.customer_name}, your VSR Dairy order ${orderNumber} (Rs.${orderRow.total_inr}) has been delivered! Thanks for shopping! Have a nice day!`,
+            message: `Hi ${orderRow.customer_name}, your VSR Dairy order ${orderNumber} (Rs.${orderRow.total_inr}) has been delivered by ${assignedRider}! Thanks for shopping! Have a nice day!`,
+            templateParams: [
+              String(orderRow.customer_name || 'Customer'),
+              orderNumber,
+              String(orderRow.total_inr),
+              assignedRider,
+            ],
+            smsTemplateVars: {
+              var1: orderNumber,
+              var2: String(orderRow.total_inr),
+            },
           }),
           dispatchBusinessNotification({
             recipientRole: 'OWNER',
@@ -750,14 +763,116 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             eventType: 'OWNER_DELIVERY_ALERT',
             title: `Delivered: ${orderNumber} (Rs.${orderRow.total_inr})`,
             message: `Order ${orderNumber} for ${orderRow.customer_name} (+91 ${orderRow.customer_phone}) was delivered by ${assignedRider}. Payment: ${nextPaymentStatus}.`,
+            templateParams: [
+              orderNumber,
+              String(orderRow.customer_name || 'Customer'),
+              String(orderRow.total_inr),
+              nextPaymentStatus,
+            ],
+            smsTemplateVars: {
+              var1: orderNumber,
+              var2: String(orderRow.total_inr),
+            },
           }),
         ]);
+        deliveryAlerts = { customer: customerAlert, owner: ownerAlert };
+      } else if (nextStatus === 'OUT_FOR_DELIVERY') {
+        const customerAlert = await dispatchBusinessNotification({
+          recipientRole: 'CUSTOMER',
+          recipientContact: String(orderRow.customer_phone),
+          recipientEmail: String(orderRow.customer_email || ''),
+          eventType: 'ORDER_DISPATCHED',
+          title: `Out for Delivery: ${orderNumber}`,
+          message: `Hi ${orderRow.customer_name}, your fresh VSR Dairy order ${orderNumber} (Rs.${orderRow.total_inr}) is out for delivery with ${assignedRider} (${assignedRiderPhone}).`,
+          templateParams: [
+            String(orderRow.customer_name || 'Customer'),
+            orderNumber,
+            assignedRider,
+            assignedRiderPhone,
+          ],
+          smsTemplateVars: {
+            var1: orderNumber,
+            var2: assignedRider,
+          },
+        });
+        deliveryAlerts = { customer: customerAlert };
+      } else if (nextStatus === 'CONFIRMED') {
+        const customerAlert = await dispatchBusinessNotification({
+          recipientRole: 'CUSTOMER',
+          recipientContact: String(orderRow.customer_phone),
+          recipientEmail: String(orderRow.customer_email || ''),
+          eventType: 'ORDER_CONFIRMED',
+          title: `Order Confirmed: ${orderNumber}`,
+          message: `Hi ${orderRow.customer_name}, CH. Harish confirmed your VSR Dairy order ${orderNumber} (Rs.${orderRow.total_inr}) for Kavali delivery.`,
+          templateParams: [
+            String(orderRow.customer_name || 'Customer'),
+            orderNumber,
+            String(orderRow.total_inr),
+          ],
+          smsTemplateVars: {
+            var1: orderNumber,
+            var2: String(orderRow.total_inr),
+          },
+        });
+        deliveryAlerts = { customer: customerAlert };
+      } else if (nextStatus === 'CANCELLED') {
+        const customerAlert = await dispatchBusinessNotification({
+          recipientRole: 'CUSTOMER',
+          recipientContact: String(orderRow.customer_phone),
+          recipientEmail: String(orderRow.customer_email || ''),
+          eventType: 'ORDER_CANCELLED',
+          title: `Order Cancelled: ${orderNumber}`,
+          message: `Hi ${orderRow.customer_name}, your VSR Dairy order ${orderNumber} (Rs.${orderRow.total_inr}) has been cancelled. For help call +91 81437 13538.`,
+        });
+        deliveryAlerts = { customer: customerAlert };
       }
+
       return sendJson(res, 200, {
         ok: true,
         status: nextStatus,
         paymentStatus: nextPaymentStatus,
         paymentUnverifiedWarning: delivered && !isCod && !isUpiVerified,
+        deliveryAlerts,
+      });
+    }
+
+    if (action === 'resend_delivery_alert') {
+      const assignedRider = String(orderRow.rider_name || 'VSR Rider');
+      const isOrderDelivered = currentStatus === 'DELIVERED';
+      const [customerAlert, ownerAlert] = await Promise.all([
+        dispatchBusinessNotification({
+          recipientRole: 'CUSTOMER',
+          recipientContact: String(orderRow.customer_phone),
+          recipientEmail: String(orderRow.customer_email || ''),
+          eventType: isOrderDelivered ? 'ORDER_DELIVERED' : 'ORDER_STATUS_UPDATE',
+          title: isOrderDelivered
+            ? `Order ${orderNumber} Delivered!`
+            : `Order ${orderNumber} Update: ${currentStatus}`,
+          message: isOrderDelivered
+            ? `Hi ${orderRow.customer_name}, your VSR Dairy order ${orderNumber} (Rs.${orderRow.total_inr}) has been delivered by ${assignedRider}! Thanks for shopping! Have a nice day!`
+            : `Hi ${orderRow.customer_name}, your VSR Dairy order ${orderNumber} is currently ${currentStatus.replace(/_/g, ' ')}. Rider: ${assignedRider}.`,
+          templateParams: [
+            String(orderRow.customer_name || 'Customer'),
+            orderNumber,
+            String(orderRow.total_inr),
+            assignedRider,
+          ],
+          smsTemplateVars: {
+            var1: orderNumber,
+            var2: String(orderRow.total_inr),
+          },
+        }),
+        dispatchBusinessNotification({
+          recipientRole: 'OWNER',
+          recipientContact: '8143713538',
+          eventType: 'OWNER_DELIVERY_ALERT',
+          title: `Status Alert: ${orderNumber} (${currentStatus})`,
+          message: `Order ${orderNumber} for ${orderRow.customer_name} (+91 ${orderRow.customer_phone}) is ${currentStatus}. Rider: ${assignedRider}. Payment: ${orderRow.payment_status}.`,
+        }),
+      ]);
+      return sendJson(res, 200, {
+        ok: true,
+        deliveryAlerts: { customer: customerAlert, owner: ownerAlert },
       });
     }
 

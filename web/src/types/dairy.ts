@@ -209,13 +209,50 @@ export interface AppNotification {
   id: string;
   recipientRole: 'CUSTOMER' | 'OWNER' | 'ADMIN';
   recipientContact: string;
-  channel: 'IN_APP' | 'WHATSAPP_CLOUD' | 'EMAIL';
+  channel: 'IN_APP' | 'SMS' | 'WHATSAPP_CLOUD' | 'EMAIL';
   eventType: string;
   title: string;
   message: string;
   deliveryStatus: string;
   isRead: boolean;
   createdAtMillis: number;
+}
+
+export interface ChannelDispatchSummary {
+  smsStatus: 'SENT' | 'SKIPPED' | 'FAILED';
+  smsProvider?: string;
+  smsReason?: string;
+  waStatus: 'SENT' | 'SKIPPED' | 'FAILED';
+  waReason?: string;
+  emailStatus: 'SENT' | 'SKIPPED' | 'FAILED';
+  emailReason?: string;
+  anyLiveSent: boolean;
+}
+
+export interface DeliveryAlertSummary {
+  customer?: ChannelDispatchSummary;
+  owner?: ChannelDispatchSummary;
+  offlineMode?: boolean;
+}
+
+export interface ServerHealthStatus {
+  supabaseConfigured: boolean;
+  supabaseReachable: boolean;
+  smsOtpConfigured: boolean;
+  smsOtpProviders: string[];
+  transactionalSmsConfigured: boolean;
+  transactionalSmsProviders: string[];
+  whatsappCloudConfigured: boolean;
+  whatsappTemplateConfigured: boolean;
+  whatsappOrderTemplateConfigured: boolean;
+  whatsappDeliveredTemplateConfigured: boolean;
+  emailConfigured: boolean;
+  razorpayConfigured: boolean;
+  razorpayWebhookConfigured: boolean;
+  sessionSecretConfigured: boolean;
+  adminEnvConfigured: boolean;
+  webhookSecretConfigured: boolean;
+  timestamp: string;
 }
 
 export interface KavaliDeliveryZone {
