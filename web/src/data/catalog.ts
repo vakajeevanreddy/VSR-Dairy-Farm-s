@@ -1,5 +1,9 @@
 import imgCurd from '../assets/img_curd.jpg';
+import imgFarmBuffaloHerd from '../assets/img_farm_buffalo_herd.jpg';
+import imgFarmBuffaloPasture from '../assets/img_farm_buffalo_pasture.jpg';
+import imgFarmBuffaloShade from '../assets/img_farm_buffalo_shade.jpg';
 import imgFarmHero from '../assets/img_farm_hero.jpg';
+import imgFarmMorningMilking from '../assets/img_farm_morning_milking.jpg';
 import imgGhee from '../assets/img_ghee.jpg';
 import imgMilk from '../assets/img_milk.jpg';
 import imgPaneer from '../assets/img_paneer.jpg';
@@ -17,12 +21,58 @@ import {
 
 export const VSR_ASSETS = {
   logo: imgVsrLogo,
-  hero: imgFarmHero,
+  hero: imgFarmBuffaloPasture,
   milk: imgMilk,
   paneer: imgPaneer,
   ghee: imgGhee,
   curd: imgCurd,
 };
+
+export interface FarmGallerySlide {
+  id: string;
+  src: string;
+  title: string;
+  caption: string;
+  alt: string;
+}
+
+export const VSR_FARM_GALLERY: FarmGallerySlide[] = [
+  {
+    id: 'buffalo-pasture',
+    src: imgFarmBuffaloPasture,
+    title: 'Sunrise Green Pastures',
+    caption: 'Healthy Murrah buffaloes grazing freely in Kavali morning dew',
+    alt: 'Murrah water buffaloes grazing peacefully on lush green Kavali pasture at sunrise',
+  },
+  {
+    id: 'buffalo-herd',
+    src: imgFarmBuffaloHerd,
+    title: 'Purebred Murrah Herd',
+    caption: 'Calm, well-cared-for dairy buffaloes raised on fresh green fodder',
+    alt: 'Close portrait of healthy black Murrah dairy buffaloes standing in green grass at sunrise',
+  },
+  {
+    id: 'buffalo-shade',
+    src: imgFarmBuffaloShade,
+    title: 'Clean Open-Air Farm Shed',
+    caption: 'Hygienic feeding stalls & brushed stainless steel dairy cans',
+    alt: 'Open-air rural Indian dairy farm shed with buffaloes eating green fodder beside stainless milk cans',
+  },
+  {
+    id: 'morning-milking',
+    src: imgFarmMorningMilking,
+    title: 'Dawn Milking & 4°C Chilling',
+    caption: 'Thick, pure buffalo milk strained cleanly into sealed cans twice daily',
+    alt: 'Fresh pure buffalo milk pouring into stainless steel dairy can at dawn with buffaloes in background',
+  },
+  {
+    id: 'heritage-pasture',
+    src: imgFarmHero,
+    title: 'Family Farm Since 1980',
+    caption: 'Morning 6:00 AM & Evening 5:00 PM batches near Sai Baba Temple, Kavali',
+    alt: 'VSR Dairy Farms green buffalo pasture in Kavali',
+  },
+];
 
 export const VSR_CONSTANTS = {
   BRAND_NAME: 'VSR DAIRY FARMS',

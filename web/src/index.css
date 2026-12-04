@@ -430,6 +430,73 @@ textarea:focus-visible,
   animation: routePulse 1.3s ease-in-out infinite alternate;
 }
 
+/* Home Hero Left-to-Right Auto Carousel */
+@keyframes vsrSlideInLtr {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes vsrSlideOutRight {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes vsrSlideInRtl {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes vsrSlideOutLeft {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes vsrSlideTimer {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.vsr-carousel-enter-ltr {
+  animation: vsrSlideInLtr 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vsr-carousel-exit-right {
+  animation: vsrSlideOutRight 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vsr-carousel-enter-rtl {
+  animation: vsrSlideInRtl 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vsr-carousel-exit-left {
+  animation: vsrSlideOutLeft 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.vsr-carousel-timer-fill {
+  transform-origin: left center;
+  animation: vsrSlideTimer 5s linear forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

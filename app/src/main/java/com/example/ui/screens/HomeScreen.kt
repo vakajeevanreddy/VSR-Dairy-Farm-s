@@ -1,11 +1,17 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -60,7 +66,11 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -504,6 +514,23 @@ private fun AnimatedFarmHeroCard(
     label = "hero_particles",
   )
 
+  val farmSlides = remember {
+    listOf(
+      R.drawable.img_farm_buffalo_pasture to "Murrah buffaloes grazing on Kavali green pastures",
+      R.drawable.img_farm_buffalo_herd to "Purebred Murrah dairy buffaloes in morning sunlight",
+      R.drawable.img_farm_buffalo_shade to "Clean open-air dairy farm shed and milk cans",
+      R.drawable.img_farm_morning_milking to "Fresh buffalo milk poured into stainless cans at dawn",
+      R.drawable.img_farm_hero to "VSR Dairy Farms green pasture in Kavali",
+    )
+  }
+  var activeSlideIdx by remember { mutableIntStateOf(0) }
+  LaunchedEffect(farmSlides.size) {
+    while (true) {
+      delay(5000L)
+      activeSlideIdx = (activeSlideIdx + 1) % farmSlides.size
+    }
+  }
+
   val shape = RoundedCornerShape(24.dp)
 
   Box(
@@ -513,17 +540,29 @@ private fun AnimatedFarmHeroCard(
       .clip(shape)
       .border(1.8.dp, glass.heroBorder, shape),
   ) {
-    Image(
-      painter = painterResource(id = R.drawable.img_farm_hero),
-      contentDescription = "VSR Dairy Farms green pasture with Murrah buffaloes",
-      contentScale = ContentScale.Crop,
-      modifier = Modifier
-        .fillMaxSize()
-        .graphicsLayer {
-          scaleX = panScale
-          scaleY = panScale
-        },
-    )
+    AnimatedContent(
+      targetState = activeSlideIdx,
+      transitionSpec = {
+        (slideInHorizontally(tween(650, easing = FastOutSlowInEasing)) { -it } + fadeIn(tween(350)))
+          .togetherWith(
+            slideOutHorizontally(tween(650, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(350)),
+          )
+      },
+      label = "farm_hero_carousel",
+    ) { index ->
+      val (drawableRes, desc) = farmSlides[index]
+      Image(
+        painter = painterResource(id = drawableRes),
+        contentDescription = desc,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+          .fillMaxSize()
+          .graphicsLayer {
+            scaleX = panScale
+            scaleY = panScale
+          },
+      )
+    }
 
     // Stronger Day/Night Scrim so hero headlines are razor-sharp
     Box(
@@ -591,6 +630,25 @@ private fun AnimatedFarmHeroCard(
             color = Color.White,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
           )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(5.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          modifier = Modifier
+            .clip(RoundedCornerShape(99.dp))
+            .background(Color(0xBB081624))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        ) {
+          farmSlides.indices.forEach { idx ->
+            val selected = idx == activeSlideIdx
+            Box(
+              modifier = Modifier
+                .size(width = if (selected) 16.dp else 6.dp, height = 6.dp)
+                .clip(CircleShape)
+                .background(if (selected) VsrGoldAccent else Color.White.copy(alpha = 0.45f)),
+            )
+          }
         }
       }
 

@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   CalendarCheck,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   Droplets,
   FlaskConical,
@@ -11,7 +13,9 @@ import {
   MapPin,
   Navigation,
   PackageCheck,
+  Pause,
   Phone,
+  Play,
   Quote,
   ShieldCheck,
   Snowflake,
@@ -23,6 +27,7 @@ import {
   KAVALI_ZONES,
   VSR_ASSETS,
   VSR_CONSTANTS,
+  VSR_FARM_GALLERY,
   findNearestKavaliZone,
   findZoneByPinOrArea,
 } from '../data/catalog';
@@ -40,6 +45,38 @@ export const HomePage: React.FC = () => {
   const [pinInput, setPinInput] = useState('524201');
   const [locationMsg, setLocationMsg] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+
+  // Hero HD farm buffalo carousel (auto-slides left to right every 5 seconds)
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [prevSlideIndex, setPrevSlideIndex] = useState<number | null>(null);
+  const [slideDir, setSlideDir] = useState<'ltr' | 'rtl'>('ltr');
+  const [slideTick, setSlideTick] = useState(0);
+  const [isCarouselHovered, setIsCarouselHovered] = useState(false);
+  const [isCarouselPaused, setIsCarouselPaused] = useState(false);
+  const slideIndexRef = useRef(0);
+
+  const goToSlide = useCallback((targetIndex: number, direction: 'ltr' | 'rtl' = 'ltr') => {
+    const total = VSR_FARM_GALLERY.length;
+    const normalized = ((targetIndex % total) + total) % total;
+    const current = slideIndexRef.current;
+    if (normalized === current) return;
+    slideIndexRef.current = normalized;
+    setPrevSlideIndex(current);
+    setSlideDir(direction);
+    setSlideIndex(normalized);
+    setSlideTick((t) => t + 1);
+  }, []);
+
+  useEffect(() => {
+    if (isCarouselHovered || isCarouselPaused) return undefined;
+    const timer = window.setInterval(() => {
+      goToSlide(slideIndexRef.current + 1, 'ltr');
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [goToSlide, isCarouselHovered, isCarouselPaused]);
+
+  const currentSlide = VSR_FARM_GALLERY[slideIndex] || VSR_FARM_GALLERY[0];
+  const outgoingSlide = prevSlideIndex !== null ? VSR_FARM_GALLERY[prevSlideIndex] : null;
 
   const matchedZone = findZoneByPinOrArea(pinInput);
 
@@ -213,30 +250,259 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ position: 'relative', minHeight: 280 }}>
+          <div
+            style={{
+              position: 'relative',
+              minHeight: 330,
+              aspectRatio: '16 / 10',
+              width: '100%',
+              overflow: 'hidden',
+              background: '#08101e',
+            }}
+            onMouseEnter={() => setIsCarouselHovered(true)}
+            onMouseLeave={() => setIsCarouselHovered(false)}
+            aria-roledescription="carousel"
+            aria-label="VSR Dairy Farms natural buffalo & farm photo gallery"
+          >
+            {/* Outgoing slide gliding out cleanly */}
+            {outgoingSlide && (
+              <img
+                key={`out-${outgoingSlide.id}-${slideTick}`}
+                src={outgoingSlide.src}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                className={slideDir === 'ltr' ? 'vsr-carousel-exit-right' : 'vsr-carousel-exit-left'}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  display: 'block',
+                  zIndex: 1,
+                }}
+              />
+            )}
+
+            {/* Incoming active HD buffalo/farm photo sliding left to right every 5s */}
             <img
-              src={VSR_ASSETS.hero}
-              alt="VSR Dairy Farms buffalo pasture in Kavali"
-              fetchPriority="high"
+              key={`in-${currentSlide.id}-${slideTick}`}
+              src={currentSlide.src}
+              alt={currentSlide.alt}
+              fetchPriority={slideIndex === 0 ? 'high' : 'auto'}
               decoding="async"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              className={
+                prevSlideIndex === null
+                  ? undefined
+                  : slideDir === 'ltr'
+                    ? 'vsr-carousel-enter-ltr'
+                    : 'vsr-carousel-enter-rtl'
+              }
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                display: 'block',
+                zIndex: 2,
+              }}
             />
+
+            {/* Subtle legibility gradient */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background:
+                  'linear-gradient(180deg, rgba(8,16,30,0.18) 0%, rgba(8,16,30,0.04) 45%, rgba(8,16,30,0.78) 100%)',
+                zIndex: 3,
+                pointerEvents: 'none',
+              }}
+            />
+
+            {/* Top-right slide counter & pause/play toggle */}
             <div
               style={{
                 position: 'absolute',
-                bottom: 14,
-                right: 14,
-                padding: '10px 14px',
-                borderRadius: 16,
-                background: 'rgba(8, 16, 30, 0.85)',
-                color: '#ffffff',
-                border: '1px solid rgba(45, 212, 191, 0.5)',
-                fontSize: '0.82rem',
-                fontWeight: 700,
+                top: 12,
+                right: 12,
+                zIndex: 4,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
               }}
             >
-              Morning 6:00 AM • Evening 5:00 PM Batches
+              <span
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 999,
+                  background: 'rgba(8, 16, 30, 0.78)',
+                  color: '#ffffff',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  border: '1px solid rgba(255,255,255,0.22)',
+                }}
+              >
+                {slideIndex + 1} / {VSR_FARM_GALLERY.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsCarouselPaused((p) => !p)}
+                aria-label={isCarouselPaused ? 'Resume automatic photo slide' : 'Pause automatic photo slide'}
+                title={isCarouselPaused ? 'Resume auto-slide (5s)' : 'Pause auto-slide'}
+                style={{
+                  minWidth: 36,
+                  minHeight: 36,
+                  borderRadius: '50%',
+                  border: '1px solid rgba(255,255,255,0.26)',
+                  background: 'rgba(8, 16, 30, 0.78)',
+                  color: '#ffffff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                {isCarouselPaused ? <Play size={14} /> : <Pause size={14} />}
+              </button>
             </div>
+
+            {/* Bottom scene caption + navigation dots + prev/next arrows */}
+            <div
+              style={{
+                position: 'absolute',
+                left: 14,
+                right: 14,
+                bottom: 14,
+                zIndex: 4,
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div
+                style={{
+                  padding: '9px 13px',
+                  borderRadius: 14,
+                  background: 'rgba(8, 16, 30, 0.84)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(45, 212, 191, 0.45)',
+                  maxWidth: 'calc(100% - 110px)',
+                }}
+              >
+                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#ff8a2b' }}>
+                  {currentSlide.title}
+                </div>
+                <div style={{ fontSize: '0.76rem', color: '#e2e8f0', marginTop: 2 }}>
+                  {currentSlide.caption}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => goToSlide(slideIndex - 1, 'rtl')}
+                  aria-label="Previous dairy farm photo"
+                  style={{
+                    minWidth: 40,
+                    minHeight: 40,
+                    borderRadius: '50%',
+                    border: '1px solid rgba(255,255,255,0.28)',
+                    background: 'rgba(8, 16, 30, 0.82)',
+                    color: '#ffffff',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goToSlide(slideIndex + 1, 'ltr')}
+                  aria-label="Next dairy farm photo"
+                  style={{
+                    minWidth: 40,
+                    minHeight: 40,
+                    borderRadius: '50%',
+                    border: '1px solid rgba(255,255,255,0.28)',
+                    background: 'rgba(8, 16, 30, 0.82)',
+                    color: '#ffffff',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            </div>
+
+            {/* Slide dots + 5-second progress bar */}
+            <div
+              role="tablist"
+              aria-label="Farm gallery slides"
+              style={{
+                position: 'absolute',
+                top: 14,
+                left: 14,
+                zIndex: 4,
+                display: 'flex',
+                gap: 6,
+                padding: '6px 9px',
+                borderRadius: 999,
+                background: 'rgba(8, 16, 30, 0.72)',
+                border: '1px solid rgba(255,255,255,0.18)',
+              }}
+            >
+              {VSR_FARM_GALLERY.map((slide, idx) => {
+                const isActive = idx === slideIndex;
+                return (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Show ${slide.title}`}
+                    onClick={() => goToSlide(idx, idx >= slideIndex ? 'ltr' : 'rtl')}
+                    style={{
+                      width: isActive ? 22 : 8,
+                      height: 8,
+                      padding: 0,
+                      border: 0,
+                      borderRadius: 999,
+                      background: isActive ? '#ff8a2b' : 'rgba(255,255,255,0.45)',
+                      cursor: 'pointer',
+                      transition: 'width 0.25s ease, background-color 0.25s ease',
+                    }}
+                  />
+                );
+              })}
+            </div>
+
+            {!isCarouselHovered && !isCarouselPaused && (
+              <div
+                key={`timer-${slideTick}`}
+                className="vsr-carousel-timer-fill"
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  height: 3,
+                  background: 'linear-gradient(90deg, #2dd4bf, #ff8a2b)',
+                  zIndex: 5,
+                }}
+              />
+            )}
           </div>
         </div>
       </section>
