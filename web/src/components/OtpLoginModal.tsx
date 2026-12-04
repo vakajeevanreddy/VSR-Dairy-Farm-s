@@ -154,7 +154,7 @@ export const OtpLoginModal: React.FC = () => {
         ) : (
           <form onSubmit={handleFormSubmit} style={{ display: 'grid', gap: 12 }}>
             {/* Invisible reCAPTCHA mount point required by Firebase Phone Auth */}
-            <div id="vsr-firebase-recaptcha" style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }} />
+            <div id="vsr-firebase-recaptcha" aria-hidden="true" />
 
             {needsSessionReauth && (
               <div

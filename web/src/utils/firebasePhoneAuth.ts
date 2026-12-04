@@ -17,17 +17,31 @@ interface FirebaseWebConfig {
   appId: string;
 }
 
+function cleanEnvValue(raw: unknown): string {
+  const trimmed = String(raw || '').trim();
+  // Strip accidental surrounding quotes, trailing commas, or parentheses copied from firebaseConfig
+  const noComma = trimmed.endsWith(',') ? trimmed.slice(0, -1).trim() : trimmed;
+  if (
+    (noComma.startsWith('"') && noComma.endsWith('"')) ||
+    (noComma.startsWith("'") && noComma.endsWith("'")) ||
+    (noComma.startsWith('(') && noComma.endsWith(')'))
+  ) {
+    return noComma.slice(1, -1).trim();
+  }
+  return noComma;
+}
+
 function readFirebaseWebConfig(): FirebaseWebConfig | null {
   const env = import.meta.env;
-  const apiKey = String(env.VITE_FIREBASE_API_KEY || '').trim();
-  const authDomain = String(env.VITE_FIREBASE_AUTH_DOMAIN || '').trim();
-  const projectId = String(env.VITE_FIREBASE_PROJECT_ID || '').trim();
-  const appId = String(env.VITE_FIREBASE_APP_ID || '').trim();
+  const apiKey = cleanEnvValue(env.VITE_FIREBASE_API_KEY);
+  const authDomain = cleanEnvValue(env.VITE_FIREBASE_AUTH_DOMAIN);
+  const projectId = cleanEnvValue(env.VITE_FIREBASE_PROJECT_ID);
+  const appId = cleanEnvValue(env.VITE_FIREBASE_APP_ID);
   if (!apiKey || !authDomain || !projectId || !appId) {
     return null;
   }
-  const storageBucket = String(env.VITE_FIREBASE_STORAGE_BUCKET || '').trim() || undefined;
-  const messagingSenderId = String(env.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim() || undefined;
+  const storageBucket = cleanEnvValue(env.VITE_FIREBASE_STORAGE_BUCKET) || undefined;
+  const messagingSenderId = cleanEnvValue(env.VITE_FIREBASE_MESSAGING_SENDER_ID) || undefined;
   return { apiKey, authDomain, projectId, storageBucket, messagingSenderId, appId };
 }
 
@@ -66,9 +80,13 @@ export function resetFirebasePhoneSession(containerId?: string): void {
   }
   const targetId = containerId || activeRecaptchaContainerId;
   if (typeof document !== 'undefined' && targetId) {
-    const el = document.getElementById(targetId);
-    if (el) {
-      el.replaceChildren();
+    try {
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.replaceChildren();
+      }
+    } catch {
+      // Ignore DOM cleanup errors during unmount
     }
   }
 }
@@ -87,13 +105,20 @@ export async function signOutFirebaseSession(): Promise<void> {
 function mapFirebaseOtpError(err: unknown): string {
   const code =
     err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code || '') : '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
   switch (code) {
+    case 'auth/invalid-api-key':
+      return 'Invalid VITE_FIREBASE_API_KEY in Vercel. Copy the exact Web API Key (starts with AIza) from Firebase Project Settings without quotes and redeploy.';
+    case 'auth/configuration-not-found':
+      return 'Firebase Authentication config not found. Check VITE_FIREBASE_PROJECT_ID and enable Phone under Authentication → Sign-in method.';
     case 'auth/operation-not-allowed':
       return 'Phone OTP is not turned on yet in Firebase Console. Enable Authentication → Sign-in method → Phone.';
     case 'auth/billing-not-enabled':
-      return 'Firebase requires the Blaze (pay-as-you-go) plan for live India (+91) SMS OTPs, or add test phone numbers in Firebase Console.';
+      return 'Firebase requires upgrading from Spark to the Blaze (pay-as-you-go) plan for live India (+91) SMS OTPs, or add test phone numbers in Firebase Console.';
     case 'auth/unauthorized-domain':
-      return 'This website domain is not listed under Firebase Console → Authentication → Settings → Authorized domains.';
+      return `Domain "${host || 'current site'}" is not allowed yet. Add it under Firebase Console → Authentication → Settings → Authorised domains (or open vsr-dairy-farm-s-app.vercel.app).`;
+    case 'auth/app-not-authorized':
+      return 'This web app is not authorized in Firebase. Verify VITE_FIREBASE_APP_ID and your Authorised domains.';
     case 'auth/invalid-phone-number':
       return 'Enter a valid 10-digit Indian (+91) mobile number.';
     case 'auth/too-many-requests':
@@ -101,11 +126,13 @@ function mapFirebaseOtpError(err: unknown): string {
     case 'auth/quota-exceeded':
       return 'Daily Firebase SMS OTP quota reached. Please try again later or upgrade your SMS quota.';
     case 'auth/captcha-check-failed':
-      return 'Security verification (reCAPTCHA) failed. Refresh the page and try sending the OTP again.';
+      return `Security verification (reCAPTCHA) failed on "${host || 'this domain'}". Ensure this domain is in Firebase Authorised domains, disable strict ad/tracker blocking for this site, and retry.`;
     case 'auth/invalid-app-credential':
-      return 'Invalid Firebase app configuration or unauthorized domain. Verify your VITE_FIREBASE_* settings and authorized domains.';
+      return `Invalid app verification on "${host || 'this domain'}". Confirm this exact domain is added under Firebase Authorised domains and disable tracker blockers.`;
+    case 'auth/missing-client-identifier':
+      return 'Could not load Google reCAPTCHA verification. Allow google.com/recaptcha in your browser and retry.';
     case 'auth/network-request-failed':
-      return 'Network error while reaching Firebase SMS service. Check your internet connection and retry.';
+      return 'Could not reach Google Firebase servers. Check if a browser ad/tracker blocker, VPN, or firewall is blocking identitytoolkit.googleapis.com or google.com/recaptcha.';
     case 'auth/invalid-verification-code':
       return 'Incorrect 6-digit OTP code. Check the SMS sent to this exact mobile number.';
     case 'auth/code-expired':
@@ -113,14 +140,17 @@ function mapFirebaseOtpError(err: unknown): string {
       return 'This OTP has expired. Tap Resend OTP to receive a fresh SMS.';
     case 'auth/missing-verification-code':
       return 'Enter the full 6-digit OTP code sent via SMS.';
+    case 'auth/internal-error':
+      return `Firebase returned an internal error. Check that "${host || 'this domain'}" is in Authorised domains, Firebase Blaze plan is enabled for live SMS, and your API key has no typos.`;
     default: {
       const msg =
         err && typeof err === 'object' && 'message' in err
           ? String((err as { message?: unknown }).message || '')
           : '';
+      const suffix = code ? ` (${code})` : '';
       return msg
-        ? `Firebase OTP error: ${msg.replace(/^Firebase:\s*/i, '').slice(0, 160)}`
-        : 'Could not send OTP via Firebase. Please retry.';
+        ? `Firebase OTP error${suffix}: ${msg.replace(/^Firebase:\s*/i, '').slice(0, 180)}`
+        : `Could not send OTP via Firebase${suffix}. Please retry.`;
     }
   }
 }
@@ -129,35 +159,42 @@ export async function sendFirebasePhoneOtp(
   phoneTenDigits: string,
   containerId = 'vsr-firebase-recaptcha',
 ): Promise<{ ok: true; phone: string } | { ok: false; error: string }> {
-  const auth = ensureFirebaseAuth();
-  if (!auth) {
-    return { ok: false, error: 'Firebase Web configuration is not set.' };
-  }
-
-  activeRecaptchaContainerId = containerId;
-  if (typeof document === 'undefined' || !document.getElementById(containerId)) {
-    return { ok: false, error: 'Security verification container is not ready. Re-open the login dialog and retry.' };
-  }
-
-  // Always clear any previous Firebase phone user so entering a different mobile number
-  // on the same device never reuses the prior session or confirmationResult.
-  if (auth.currentUser) {
-    try {
-      await signOut(auth);
-    } catch {
-      // Proceed with fresh OTP challenge
-    }
-  }
-  resetFirebasePhoneSession(containerId);
-
   try {
-    const verifier = new RecaptchaVerifier(auth, containerId, {
+    const auth = ensureFirebaseAuth();
+    if (!auth) {
+      return { ok: false, error: 'Firebase Web configuration is not set.' };
+    }
+
+    activeRecaptchaContainerId = containerId;
+    const hostEl = typeof document !== 'undefined' ? document.getElementById(containerId) : null;
+    if (!hostEl) {
+      return { ok: false, error: 'Security verification container is not ready. Re-open the login dialog and retry.' };
+    }
+
+    // Always clear any previous Firebase phone user so entering a different mobile number
+    // on the same device never reuses the prior session or confirmationResult.
+    if (auth.currentUser) {
+      try {
+        await signOut(auth);
+      } catch {
+        // Proceed with fresh OTP challenge
+      }
+    }
+    resetFirebasePhoneSession(containerId);
+
+    // Mount reCAPTCHA into a fresh child node so repeated retries never collide with
+    // "reCAPTCHA has already been rendered in this element".
+    const mountNode = document.createElement('div');
+    hostEl.appendChild(mountNode);
+
+    const verifier = new RecaptchaVerifier(auth, mountNode, {
       size: 'invisible',
       'expired-callback': () => {
         resetFirebasePhoneSession(containerId);
       },
     });
     recaptchaVerifier = verifier;
+
     const e164 = `+91${phoneTenDigits}`;
     const result = await signInWithPhoneNumber(auth, e164, verifier);
     pendingConfirmation = { phone: phoneTenDigits, result };

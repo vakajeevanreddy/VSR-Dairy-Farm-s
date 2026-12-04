@@ -1408,12 +1408,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         statusMessage: 'Offline preview mode — backend API unreachable. Use the collapsed Developer Test OTP option to continue locally.',
       }));
       showToast(`Offline test mode for +91 ${cleanPhone} (no real SMS sent).`);
-    } catch {
+    } catch (err) {
       if (otpRequestSeqRef.current !== requestSeq) return;
+      const detail =
+        err instanceof Error && err.message
+          ? err.message.replace(/^Firebase:\s*/i, '').slice(0, 180)
+          : '';
       setOtpState((prev) => ({
         ...prev,
         isSending: false,
-        errorMessage: 'Network error while sending OTP. Please check your connection and retry.',
+        errorMessage: detail
+          ? `Could not send OTP: ${detail}`
+          : 'Network error while sending OTP. Please check your connection and retry.',
       }));
     }
   };
