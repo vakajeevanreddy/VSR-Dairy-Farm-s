@@ -200,7 +200,7 @@ object KavaliZones {
       KavaliDeliveryZone(
         pinCode = "524201",
         areaName = "Sai Baba Temple Road & Town Centre",
-        deliveryWindow = "Morning 6:00 AM - 8:30 AM • Evening 5:00 PM - 7:30 PM",
+        deliveryWindow = "Morning 6:30 AM - 8:30 AM • Evening 6:00 PM - 8:00 PM",
         baseFeeInr = 0,
         freeAboveInr = 0,
         distanceKm = 0.6,
@@ -209,7 +209,7 @@ object KavaliZones {
       KavaliDeliveryZone(
         pinCode = "524201",
         areaName = "Trunk Road, Vengal Rao Nagar & RTC Stand",
-        deliveryWindow = "Morning 6:15 AM - 9:00 AM • Evening 5:15 PM - 7:45 PM",
+        deliveryWindow = "Morning 6:30 AM - 8:45 AM • Evening 6:00 PM - 8:15 PM",
         baseFeeInr = 20,
         freeAboveInr = 250,
         distanceKm = 1.8,
@@ -218,7 +218,7 @@ object KavaliZones {
       KavaliDeliveryZone(
         pinCode = "524202",
         areaName = "Railway Station Road & Musunuru",
-        deliveryWindow = "Morning 6:30 AM - 9:15 AM • Evening 5:30 PM - 8:00 PM",
+        deliveryWindow = "Morning 6:30 AM - 9:00 AM • Evening 6:00 PM - 8:30 PM",
         baseFeeInr = 25,
         freeAboveInr = 300,
         distanceKm = 2.6,
@@ -227,7 +227,7 @@ object KavaliZones {
       KavaliDeliveryZone(
         pinCode = "524142",
         areaName = "Maddurupadu & Nearby Kavali East",
-        deliveryWindow = "Morning 6:45 AM - 9:30 AM",
+        deliveryWindow = "Morning 6:30 AM - 9:15 AM • Evening 6:00 PM - 8:30 PM",
         baseFeeInr = 30,
         freeAboveInr = 400,
         distanceKm = 4.5,
@@ -236,7 +236,7 @@ object KavaliZones {
       KavaliDeliveryZone(
         pinCode = "524203",
         areaName = "Thummalapenta Road & Kavali Outskirts",
-        deliveryWindow = "Morning 7:00 AM - 9:45 AM",
+        deliveryWindow = "Morning 6:30 AM - 9:30 AM • Evening 6:00 PM - 8:30 PM",
         baseFeeInr = 30,
         freeAboveInr = 400,
         distanceKm = 5.4,

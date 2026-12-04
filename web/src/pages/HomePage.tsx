@@ -130,7 +130,7 @@ export const HomePage: React.FC = () => {
     {
       step: '01',
       title: 'Twice-Daily Milking',
-      desc: 'Morning (5:30 AM) & evening (4:30 PM) buffalo milking at our Kavali family farm.',
+      desc: 'Morning (6:30 AM) & evening (6:00 PM) buffalo batches at our Kavali family farm.',
       icon: Tractor,
     },
     {

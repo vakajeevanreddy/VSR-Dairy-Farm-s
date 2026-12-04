@@ -288,7 +288,7 @@ export const SubscriptionsPage: React.FC = () => {
                     borderColor: slot === 'MORNING' ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                   }}
                 >
-                  <Sun size={15} /> Morning
+                  <Sun size={15} /> Morning (6:30 AM)
                 </button>
                 <button
                   type="button"
@@ -303,7 +303,7 @@ export const SubscriptionsPage: React.FC = () => {
                     borderColor: slot === 'EVENING' ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                   }}
                 >
-                  <Sunset size={15} /> Evening
+                  <Sunset size={15} /> Evening (6:00 PM)
                 </button>
               </div>
             </div>
