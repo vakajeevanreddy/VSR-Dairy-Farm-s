@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { CheckCircle2, Lock, MessageSquare, Phone, X } from 'lucide-react';
 import { VSR_ASSETS, VSR_CONSTANTS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
@@ -11,6 +11,7 @@ export const OtpLoginModal: React.FC = () => {
     session,
     otpState,
     updateOtpName,
+    updateOtpEmail,
     updateOtpPhone,
     updateOtpInput,
     autoFillOtp,
@@ -18,6 +19,15 @@ export const OtpLoginModal: React.FC = () => {
     verifyMobileOtp,
     logoutCustomer,
   } = useStore();
+
+  useEffect(() => {
+    if (!showLoginModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeLoginModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showLoginModal, closeLoginModal]);
 
   if (!showLoginModal) return null;
 
@@ -29,7 +39,7 @@ export const OtpLoginModal: React.FC = () => {
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 60,
+        zIndex: 65,
         background: 'rgba(4, 10, 18, 0.72)',
         backdropFilter: 'blur(8px)',
         display: 'flex',
@@ -104,6 +114,9 @@ export const OtpLoginModal: React.FC = () => {
                 <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
                   +91 {session.phone} • OTP Verified
                 </div>
+                {session.email && (
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{session.email}</div>
+                )}
               </div>
             </div>
             <button type="button" onClick={logoutCustomer} className="vsr-btn vsr-btn-secondary">
@@ -123,6 +136,20 @@ export const OtpLoginModal: React.FC = () => {
                 placeholder="Enter your name"
                 value={otpState.nameInput}
                 onChange={(e) => updateOtpName(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="vsr-label" htmlFor="otp-email-input">
+                Email for Invoices &amp; Alerts (Optional)
+              </label>
+              <input
+                id="otp-email-input"
+                type="email"
+                className="vsr-input"
+                placeholder="name@example.com"
+                value={otpState.emailInput}
+                onChange={(e) => updateOtpEmail(e.target.value)}
               />
             </div>
 
@@ -167,7 +194,9 @@ export const OtpLoginModal: React.FC = () => {
                   >
                     <div>
                       <div style={{ fontWeight: 800, fontSize: '1rem' }}>
-                        Verification OTP: {otpState.demoOtpCode}
+                        {otpState.demoOtpCode
+                          ? `Verification OTP: ${otpState.demoOtpCode}`
+                          : '6-Digit OTP Sent'}
                       </div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                         Expires in {otpState.secondsRemaining}s • {otpState.attemptsLeft} attempts left
@@ -178,34 +207,38 @@ export const OtpLoginModal: React.FC = () => {
                         </div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={autoFillOtp}
-                      className="vsr-btn vsr-btn-secondary"
-                      style={{ minHeight: 38, padding: '6px 12px', fontSize: '0.82rem' }}
-                    >
-                      Auto-Fill
-                    </button>
+                    {otpState.demoOtpCode && (
+                      <button
+                        type="button"
+                        onClick={autoFillOtp}
+                        className="vsr-btn vsr-btn-secondary"
+                        style={{ minHeight: 38, padding: '6px 12px', fontSize: '0.82rem' }}
+                      >
+                        Auto-Fill
+                      </button>
+                    )}
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <button
-                      type="button"
-                      onClick={() => sendOtpViaSms(otpState.phoneInput, otpState.demoOtpCode)}
-                      className="vsr-btn vsr-btn-secondary"
-                      style={{ minHeight: 40, fontSize: '0.82rem' }}
-                    >
-                      <MessageSquare size={15} /> Send via SMS
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => sendOtpViaWhatsApp(otpState.phoneInput, otpState.demoOtpCode)}
-                      className="vsr-btn vsr-btn-whatsapp"
-                      style={{ minHeight: 40, fontSize: '0.82rem' }}
-                    >
-                      WhatsApp OTP
-                    </button>
-                  </div>
+                  {otpState.demoOtpCode && (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                      <button
+                        type="button"
+                        onClick={() => sendOtpViaSms(otpState.phoneInput, otpState.demoOtpCode)}
+                        className="vsr-btn vsr-btn-secondary"
+                        style={{ minHeight: 40, fontSize: '0.82rem' }}
+                      >
+                        <MessageSquare size={15} /> Send via SMS
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => sendOtpViaWhatsApp(otpState.phoneInput, otpState.demoOtpCode)}
+                        className="vsr-btn vsr-btn-whatsapp"
+                        style={{ minHeight: 40, fontSize: '0.82rem' }}
+                      >
+                        WhatsApp OTP
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -241,7 +274,7 @@ export const OtpLoginModal: React.FC = () => {
                 <>
                   <button
                     type="button"
-                    onClick={sendMobileOtp}
+                    onClick={() => void sendMobileOtp()}
                     className="vsr-btn vsr-btn-secondary"
                     style={{ flex: 1 }}
                   >
@@ -249,7 +282,7 @@ export const OtpLoginModal: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={verifyMobileOtp}
+                    onClick={() => void verifyMobileOtp()}
                     className="vsr-btn vsr-btn-primary"
                     style={{ flex: 1 }}
                   >
@@ -259,7 +292,7 @@ export const OtpLoginModal: React.FC = () => {
               ) : (
                 <button
                   type="button"
-                  onClick={sendMobileOtp}
+                  onClick={() => void sendMobileOtp()}
                   className="vsr-btn vsr-btn-primary"
                   style={{ width: '100%' }}
                 >

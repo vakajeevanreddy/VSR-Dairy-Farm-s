@@ -1,0 +1,765 @@
+import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { after, before, beforeEach, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const webRoot = path.resolve(__dirname, '..');
+const outDir = path.join('/tmp', 'vsr-api-test-build');
+const require = createRequire(import.meta.url);
+
+// Compile backend TypeScript handlers into CommonJS inside /tmp for fast execution
+execSync(
+  `${path.join(webRoot, 'node_modules/.bin/tsc')} --outDir ${outDir} --rootDir ${path.join(webRoot, 'api')} --target ES2022 --module CommonJS --moduleResolution node --esModuleInterop --strict --skipLibCheck --typeRoots ${path.join(webRoot, 'node_modules/@types')} --types node ${path.join(webRoot, 'api/*.ts')} ${path.join(webRoot, 'api/_lib/*.ts')}`,
+  { stdio: 'pipe' },
+);
+
+const authHandler = require(path.join(outDir, 'auth.js')).default;
+const catalogHandler = require(path.join(outDir, 'catalog.js')).default;
+const ordersHandler = require(path.join(outDir, 'orders.js')).default;
+const paymentsHandler = require(path.join(outDir, 'payments.js')).default;
+const subscriptionsHandler = require(path.join(outDir, 'subscriptions.js')).default;
+const customerHandler = require(path.join(outDir, 'customer.js')).default;
+const securityLib = require(path.join(outDir, '_lib/security.js'));
+
+function createMockDb() {
+  return {
+    failProductsQuery: false,
+    products: [
+      {
+        id: 'prod_milk',
+        slug: 'fresh-buffalo-milk',
+        name: 'Fresh Buffalo Milk',
+        category: 'Milk',
+        half_label: '500 ml',
+        half_price_inr: 37,
+        full_label: '1 Litre',
+        full_price_inr: 75,
+        stock_qty: 10,
+        low_stock_threshold: 4,
+        is_available: true,
+      },
+      {
+        id: 'prod_ghee',
+        slug: 'pure-buffalo-ghee',
+        name: 'Pure Ghee',
+        category: 'Ghee',
+        half_label: '500 g',
+        half_price_inr: 425,
+        full_label: '1 kg',
+        full_price_inr: 850,
+        stock_qty: 5,
+        low_stock_threshold: 2,
+        is_available: true,
+      },
+    ],
+    customers: [],
+    otp_challenges: [],
+    orders: [],
+    order_items: [],
+    order_timeline: [],
+    payment_transactions: [],
+    refund_requests: [],
+    subscriptions: [],
+    product_reviews: [],
+    customer_addresses: [],
+    wishlist_items: [],
+    notifications_log: [],
+    enquiries: [],
+    app_admin_config: [],
+    audit_logs: [],
+  };
+}
+
+let dbState = createMockDb();
+const originalFetch = globalThis.fetch;
+
+function matchesFilter(row, key, expr) {
+  if (expr.startsWith('eq.')) {
+    const val = expr.slice(3);
+    return String(row[key]) === val;
+  }
+  if (expr.startsWith('gte.')) {
+    const num = Number(expr.slice(4));
+    return Number(row[key]) >= num;
+  }
+  if (expr.startsWith('in.(') && expr.endsWith(')')) {
+    const items = expr.slice(4, -1).split(',');
+    return items.includes(String(row[key]));
+  }
+  return true;
+}
+
+function applyQuery(rows, searchParams) {
+  let out = [...rows];
+  for (const [k, v] of searchParams.entries()) {
+    if (k === 'select' || k === 'order' || k === 'limit') continue;
+    out = out.filter((r) => matchesFilter(r, k, v));
+  }
+  const limit = Number(searchParams.get('limit'));
+  if (Number.isFinite(limit) && limit > 0) {
+    out = out.slice(0, limit);
+  }
+  return out;
+}
+
+function installFetchMock() {
+  globalThis.fetch = async (urlInput, init = {}) => {
+    const urlStr = String(urlInput);
+    const url = new URL(urlStr);
+    const method = (init.method || 'GET').toUpperCase();
+    const parsedBody = init.body ? JSON.parse(String(init.body)) : undefined;
+
+    // Handle RPC calls
+    if (url.pathname.startsWith('/rest/v1/rpc/')) {
+      const fn = url.pathname.replace('/rest/v1/rpc/', '');
+      if (fn === 'decrement_product_stock') {
+        const { p_product_id, p_qty } = parsedBody;
+        const prod = dbState.products.find(
+          (p) => p.id === p_product_id && p.is_available && p.stock_qty >= p_qty,
+        );
+        if (!prod) {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        prod.stock_qty -= p_qty;
+        return new Response(JSON.stringify([prod]), { status: 200 });
+      }
+      if (fn === 'restore_product_stock') {
+        const { p_product_id, p_qty } = parsedBody;
+        const prod = dbState.products.find((p) => p.id === p_product_id);
+        if (prod) prod.stock_qty += p_qty;
+        return new Response(JSON.stringify(prod ? [prod] : []), { status: 200 });
+      }
+      return new Response(JSON.stringify({ message: 'RPC not found' }), { status: 404 });
+    }
+
+    // Handle PostgREST table requests
+    if (url.pathname.startsWith('/rest/v1/')) {
+      const table = url.pathname.replace('/rest/v1/', '');
+      if (table === 'products' && dbState.failProductsQuery && method === 'GET') {
+        return new Response(JSON.stringify({ message: 'DB outage simulated' }), { status: 500 });
+      }
+
+      const tableRows = dbState[table];
+      if (!Array.isArray(tableRows)) {
+        return new Response(JSON.stringify({ message: `Unknown table ${table}` }), { status: 404 });
+      }
+
+      if (method === 'GET') {
+        const matched = applyQuery(tableRows, url.searchParams);
+        return new Response(JSON.stringify(matched), { status: 200 });
+      }
+
+      if (method === 'POST') {
+        const inputArr = Array.isArray(parsedBody) ? parsedBody : [parsedBody];
+        const inserted = [];
+        for (const item of inputArr) {
+          if (table === 'orders' && dbState.orders.some((o) => o.idempotency_key === item.idempotency_key)) {
+            return new Response(JSON.stringify({ message: 'Duplicate idempotency_key' }), { status: 409 });
+          }
+          const row = {
+            id: item.id || crypto.randomUUID(),
+            created_at: item.created_at || new Date().toISOString(),
+            ...item,
+          };
+          tableRows.push(row);
+          inserted.push(row);
+        }
+        return new Response(JSON.stringify(inserted), { status: 201 });
+      }
+
+      if (method === 'PATCH') {
+        const matched = applyQuery(tableRows, url.searchParams);
+        for (const row of matched) {
+          for (const [k, v] of Object.entries(parsedBody || {})) {
+            if (v !== undefined) row[k] = v;
+          }
+        }
+        return new Response(JSON.stringify(matched), { status: 200 });
+      }
+
+      if (method === 'DELETE') {
+        const matched = applyQuery(tableRows, url.searchParams);
+        const ids = new Set(matched);
+        dbState[table] = tableRows.filter((r) => !ids.has(r));
+        return new Response(JSON.stringify(matched), { status: 200 });
+      }
+    }
+
+    return new Response(JSON.stringify({ message: 'Not mocked' }), { status: 404 });
+  };
+}
+
+async function invokeHandler(handlerFn, { method = 'GET', url = '/', headers = {}, body } = {}) {
+  const rawBody =
+    body === undefined ? '' : typeof body === 'string' ? body : JSON.stringify(body);
+  const req = Readable.from(rawBody ? [Buffer.from(rawBody)] : []);
+  req.method = method;
+  req.url = url;
+  req.headers = {
+    host: 'vsrdairy.vercel.app',
+    ...Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v])),
+  };
+  req.socket = { remoteAddress: '203.0.113.10' };
+
+  let statusCode = 200;
+  const resHeaders = {};
+  const chunks = [];
+  let resolveEnd;
+  const done = new Promise((resolve) => {
+    resolveEnd = resolve;
+  });
+
+  const res = {
+    setHeader(k, v) {
+      resHeaders[k.toLowerCase()] = v;
+    },
+    getHeader(k) {
+      return resHeaders[k.toLowerCase()];
+    },
+    set statusCode(code) {
+      statusCode = code;
+    },
+    get statusCode() {
+      return statusCode;
+    },
+    end(chunk) {
+      if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+      resolveEnd();
+    },
+  };
+
+  await handlerFn(req, res);
+  await done;
+
+  const text = Buffer.concat(chunks).toString('utf8');
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+  return { status: statusCode, headers: resHeaders, text, json };
+}
+
+async function loginCustomer(phone = '9876543210') {
+  const sendRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_send_otp', phone },
+  });
+  assert.equal(sendRes.status, 200);
+  const verifyRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: {
+      action: 'customer_verify_otp',
+      phone,
+      otpCode: sendRes.json.previewOtp,
+      challengeToken: sendRes.json.challengeToken,
+      name: 'Ravi Kumar',
+    },
+  });
+  assert.equal(verifyRes.status, 200);
+  return verifyRes.json.token;
+}
+
+async function loginAdmin() {
+  const res = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'admin_login', passcode: process.env.ADMIN_PASSCODE },
+  });
+  assert.equal(res.status, 200);
+  return res.json.token;
+}
+
+before(() => {
+  process.env.SUPABASE_URL = 'https://mock.supabase.co';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'mock-service-role-key';
+  process.env.ADMIN_PASSCODE = 'HarishTest#1980';
+  process.env.WEBHOOK_SIGNING_SECRET = 'webhook-secret-vsr-test';
+  process.env.SESSION_SIGNING_SECRET = 'session-secret-vsr-test';
+  delete process.env.WHATSAPP_CLOUD_TOKEN;
+  delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+  installFetchMock();
+});
+
+beforeEach(() => {
+  dbState = createMockDb();
+  securityLib.resetRateLimitForTests();
+});
+
+after(() => {
+  globalThis.fetch = originalFetch;
+  fs.rmSync(outDir, { recursive: true, force: true });
+});
+
+test('Auth blocks legacy unverified customer_login bypass & enforces OTP challenge + replay protection', async () => {
+  const bypass = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_login', phone: '9876543210' },
+  });
+  assert.equal(bypass.status, 400);
+
+  const send = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_send_otp', phone: '9876543210' },
+  });
+  assert.equal(send.status, 200);
+  assert.match(send.json.previewOtp, /^\d{6}$/);
+  assert.equal(dbState.otp_challenges.length, 1);
+
+  const wrongOtp = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: {
+      action: 'customer_verify_otp',
+      phone: '9876543210',
+      otpCode: send.json.previewOtp === '000000' ? '111111' : '000000',
+      challengeToken: send.json.challengeToken,
+    },
+  });
+  assert.equal(wrongOtp.status, 401);
+
+  const okVerify = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: {
+      action: 'customer_verify_otp',
+      phone: '9876543210',
+      otpCode: send.json.previewOtp,
+      challengeToken: send.json.challengeToken,
+    },
+  });
+  assert.equal(okVerify.status, 200);
+  assert.ok(okVerify.json.token);
+
+  // Replay with same OTP & challengeToken must fail
+  const replay = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: {
+      action: 'customer_verify_otp',
+      phone: '9876543210',
+      otpCode: send.json.previewOtp,
+      challengeToken: send.json.challengeToken,
+    },
+  });
+  assert.equal(replay.status, 401);
+});
+
+test('Auth rate limits repeated admin login brute-force attempts with 429', async () => {
+  for (let i = 0; i < 6; i++) {
+    const attempt = await invokeHandler(authHandler, {
+      method: 'POST',
+      body: { action: 'admin_login', passcode: 'wrongpass' },
+    });
+    assert.equal(attempt.status, 401);
+  }
+  const blocked = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'admin_login', passcode: process.env.ADMIN_PASSCODE },
+  });
+  assert.equal(blocked.status, 429);
+  assert.ok(blocked.headers['retry-after']);
+});
+
+test('RBAC & Origin checks block unauthenticated access, cross-origin mutations, and customer escalation to admin actions', async () => {
+  const unauthOrders = await invokeHandler(ordersHandler, { method: 'GET' });
+  assert.equal(unauthOrders.status, 401);
+
+  const customerToken = await loginCustomer('9876543210');
+
+  // Disallowed cross-origin mutation rejected
+  const csrfAttempt = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${customerToken}`,
+      origin: 'https://evil-attacker.example',
+    },
+    body: { idempotencyKey: 'csrf_test_1' },
+  });
+  assert.equal(csrfAttempt.status, 403);
+
+  // Customer cannot modify product prices/stock
+  const custPatchCatalog = await invokeHandler(catalogHandler, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      productId: 'prod_milk',
+      halfPriceInr: 1,
+      fullPriceInr: 1,
+      stockQty: 999,
+      isAvailable: true,
+    },
+  });
+  assert.equal(custPatchCatalog.status, 403);
+
+  // Customer cannot list all customers
+  const custDump = await invokeHandler(customerHandler, {
+    method: 'GET',
+    url: '/api/customer?mode=all_customers',
+    headers: { authorization: `Bearer ${customerToken}` },
+  });
+  assert.equal(custDump.status, 403);
+});
+
+test('PostgREST filter injection payloads are rejected cleanly across APIs', async () => {
+  const customerToken = await loginCustomer('9876543210');
+
+  const injCatalog = await invokeHandler(catalogHandler, {
+    method: 'PUT',
+    body: {
+      items: [{ productId: 'prod_milk,id.neq.null', variantType: 'FULL', quantity: 1 }],
+    },
+  });
+  assert.equal(injCatalog.status, 400);
+
+  const injWishlist = await invokeHandler(customerHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: { action: 'toggle_wishlist', productId: 'prod_milk,id.neq.null' },
+  });
+  assert.equal(injWishlist.status, 400);
+});
+
+test('Cart quote computes server-authoritative pricing & Orders aggregate split HALF/FULL lines atomically', async () => {
+  const quote = await invokeHandler(catalogHandler, {
+    method: 'PUT',
+    body: {
+      pinCode: '524202',
+      couponCode: 'KAVALI10',
+      items: [
+        { productId: 'prod_milk', variantType: 'FULL', quantity: 6 },
+        { productId: 'prod_milk', variantType: 'HALF', quantity: 5 },
+      ],
+    },
+  });
+  assert.equal(quote.status, 200);
+  // 6*75 + 5*37 = 450 + 185 = 635; stock is 10 so combined 11 exceeds stock
+  assert.equal(quote.json.subtotalInr, 635);
+  assert.equal(quote.json.discountInr, 64);
+  assert.equal(quote.json.deliveryFeeInr, 0);
+  assert.equal(quote.json.totalInr, 571);
+  assert.equal(quote.json.stockWarnings.length, 1);
+
+  const customerToken = await loginCustomer('9876543210');
+
+  // Split HALF + FULL line oversell attempt (6 + 5 > 10) must be blocked
+  const oversell = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      idempotencyKey: 'order_split_oversell_1',
+      customerName: 'Ravi Kumar',
+      houseNo: '12-4',
+      streetLocality: 'Trunk Road',
+      pinCode: '524201',
+      paymentMethod: 'UPI',
+      items: [
+        { productId: 'prod_milk', variantType: 'FULL', quantity: 6 },
+        { productId: 'prod_milk', variantType: 'HALF', quantity: 5 },
+      ],
+    },
+  });
+  assert.equal(oversell.status, 409);
+  assert.equal(dbState.products[0].stock_qty, 10);
+
+  // DB outage fails closed (503) instead of stale static fallback prices
+  dbState.failProductsQuery = true;
+  const outageOrder = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      idempotencyKey: 'order_db_outage_1',
+      customerName: 'Ravi Kumar',
+      houseNo: '12-4',
+      pinCode: '524201',
+      paymentMethod: 'COD',
+      items: [{ productId: 'prod_milk', variantType: 'FULL', quantity: 1 }],
+    },
+  });
+  assert.equal(outageOrder.status, 503);
+  dbState.failProductsQuery = false;
+
+  // Valid order succeeds, merges duplicate lines, decrements stock, and deduplicates repeat submissions
+  const validOrder = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      idempotencyKey: 'order_valid_1',
+      customerName: 'Ravi Kumar',
+      houseNo: '12-4',
+      streetLocality: 'Trunk Road',
+      pinCode: '524202',
+      paymentMethod: 'UPI',
+      couponCode: 'KAVALI10',
+      items: [
+        { productId: 'prod_milk', variantType: 'FULL', quantity: 2 },
+        { productId: 'prod_milk', variantType: 'FULL', quantity: 2 },
+      ],
+    },
+  });
+  assert.equal(validOrder.status, 201);
+  assert.equal(dbState.products[0].stock_qty, 6);
+  assert.equal(dbState.order_items.length, 1);
+  assert.equal(dbState.order_items[0].quantity, 4);
+  assert.equal(validOrder.json.totalInr, 295); // 4*75=300 - 30 (KAVALI10) = 270 < 300 free-delivery threshold => +25 delivery = 295
+});
+
+test('Order pricing exact check, state machine enforcement, and payment verification/refund integrity', async () => {
+  const customerToken = await loginCustomer('9876543210');
+  const otherCustomerToken = await loginCustomer('9123456789');
+  const adminToken = await loginAdmin();
+
+  const createRes = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      idempotencyKey: 'order_pay_flow_1',
+      customerName: 'Ravi Kumar',
+      houseNo: '14-8',
+      streetLocality: 'Sai Baba Temple Road',
+      pinCode: '524201',
+      paymentMethod: 'UPI',
+      items: [{ productId: 'prod_milk', variantType: 'FULL', quantity: 3 }],
+    },
+  });
+  assert.equal(createRes.status, 201);
+  const orderNumber = createRes.json.orderNumber;
+  assert.equal(createRes.json.totalInr, 225);
+
+  // Deduplication on same idempotencyKey
+  const dupRes = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      idempotencyKey: 'order_pay_flow_1',
+      customerName: 'Ravi Kumar',
+      houseNo: '14-8',
+      pinCode: '524201',
+      paymentMethod: 'UPI',
+      items: [{ productId: 'prod_milk', variantType: 'FULL', quantity: 3 }],
+    },
+  });
+  assert.equal(dupRes.status, 200);
+  assert.equal(dupRes.json.deduplicated, true);
+
+  // Customer B cannot submit UTR for Customer A's order
+  const crossUserUtr = await invokeHandler(paymentsHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${otherCustomerToken}` },
+    body: { action: 'verify_upi_utr', orderNumber, utrNumber: 'UTR4291882019' },
+  });
+  assert.equal(crossUserUtr.status, 403);
+
+  // Customer submitting UTR marks UTR_SUBMITTED (signatureVerified: false), NOT VERIFIED!
+  const custUtr = await invokeHandler(paymentsHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: { action: 'verify_upi_utr', orderNumber, utrNumber: 'UTR4291882019' },
+  });
+  assert.equal(custUtr.status, 200);
+  assert.equal(custUtr.json.status, 'UTR_SUBMITTED');
+  assert.equal(custUtr.json.signatureVerified, false);
+  assert.equal(dbState.payment_transactions[0].status, 'UTR_SUBMITTED');
+  assert.equal(dbState.payment_transactions[0].signature_verified, false);
+
+  // Cancelling an UNVERIFIED (UTR_SUBMITTED) order restores stock and does NOT create refund_requests
+  const cancelUnpaid = await invokeHandler(ordersHandler, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: { action: 'request_cancellation', orderNumber, reason: 'Changed mind before verification' },
+  });
+  assert.equal(cancelUnpaid.status, 200);
+  assert.equal(cancelUnpaid.json.refundStatus, 'NONE');
+  assert.equal(dbState.refund_requests.length, 0);
+  assert.equal(dbState.products[0].stock_qty, 10);
+
+  // Cancelled order cannot transition to DELIVERED
+  const badTransition = await invokeHandler(ordersHandler, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${adminToken}` },
+    body: { action: 'advance_status', orderNumber, nextStatus: 'DELIVERED' },
+  });
+  assert.equal(badTransition.status, 409);
+
+  // Second order: Verified via signed HMAC webhook, then cancelled -> creates refund_requests
+  const createRes2 = await invokeHandler(ordersHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      idempotencyKey: 'order_pay_flow_2',
+      customerName: 'Ravi Kumar',
+      houseNo: '14-8',
+      pinCode: '524201',
+      paymentMethod: 'UPI',
+      items: [{ productId: 'prod_ghee', variantType: 'FULL', quantity: 1 }],
+    },
+  });
+  assert.equal(createRes2.status, 201);
+  const order2 = createRes2.json.orderNumber;
+
+  // Reject webhook with bad HMAC signature
+  const badWebhookPayload = JSON.stringify({
+    orderNumber: order2,
+    utrNumber: 'UTR9988776655',
+    amountInr: 850,
+    status: 'VERIFIED',
+  });
+  const badSigRes = await invokeHandler(paymentsHandler, {
+    method: 'PUT',
+    headers: {
+      origin: 'https://gateway.webhook.provider',
+      'x-vsr-signature': 'deadbeef',
+    },
+    body: badWebhookPayload,
+  });
+  assert.equal(badSigRes.status, 401);
+
+  // Reject webhook with mismatched amount even with valid HMAC
+  const mismatchPayload = JSON.stringify({
+    orderNumber: order2,
+    utrNumber: 'UTR9988776655',
+    amountInr: 1,
+    status: 'VERIFIED',
+  });
+  const mismatchSig = crypto
+    .createHmac('sha256', process.env.WEBHOOK_SIGNING_SECRET)
+    .update(mismatchPayload)
+    .digest('hex');
+  const mismatchRes = await invokeHandler(paymentsHandler, {
+    method: 'PUT',
+    headers: { 'x-vsr-signature': mismatchSig },
+    body: mismatchPayload,
+  });
+  assert.equal(mismatchRes.status, 400);
+
+  // Valid signed webhook reconciles payment
+  const okPayload = JSON.stringify({
+    orderNumber: order2,
+    utrNumber: 'UTR9988776655',
+    amountInr: 850,
+    status: 'VERIFIED',
+  });
+  const okSig = crypto
+    .createHmac('sha256', process.env.WEBHOOK_SIGNING_SECRET)
+    .update(okPayload)
+    .digest('hex');
+  const okWebhook = await invokeHandler(paymentsHandler, {
+    method: 'PUT',
+    headers: {
+      origin: 'https://gateway.webhook.provider',
+      'x-vsr-signature': okSig,
+    },
+    body: okPayload,
+  });
+  assert.equal(okWebhook.status, 200);
+  assert.equal(okWebhook.json.signatureVerified, true);
+
+  // Cancelling VERIFIED order logs refund_requests
+  const cancelPaid = await invokeHandler(ordersHandler, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: { action: 'request_cancellation', orderNumber: order2, reason: 'Travelling out of town' },
+  });
+  assert.equal(cancelPaid.status, 200);
+  assert.equal(cancelPaid.json.refundStatus, 'REQUESTED');
+  assert.equal(dbState.refund_requests.length, 1);
+
+  // Admin processes refund; double-refund blocked
+  const processRefund = await invokeHandler(ordersHandler, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${adminToken}` },
+    body: {
+      action: 'decide_refund',
+      orderNumber: order2,
+      decision: 'PROCESSED',
+      adminNote: 'Sent back via UPI',
+    },
+  });
+  assert.equal(processRefund.status, 200);
+
+  const doubleRefund = await invokeHandler(ordersHandler, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${adminToken}` },
+    body: {
+      action: 'decide_refund',
+      orderNumber: order2,
+      decision: 'PROCESSED',
+      adminNote: 'Duplicate attempt',
+    },
+  });
+  assert.equal(doubleRefund.status, 409);
+});
+
+test('Subscriptions validate live pricing/PIN zones and customer enquiries enforce rate limits + admin resolution', async () => {
+  const customerToken = await loginCustomer('9876543210');
+  const adminToken = await loginAdmin();
+
+  const badSub = await invokeHandler(subscriptionsHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      productId: 'prod_milk',
+      variantType: 'FULL',
+      quantity: 2,
+      frequency: 'DAILY',
+      slot: 'MORNING',
+      customerName: 'Ravi',
+      houseNo: '12-1',
+      pinCode: '500001',
+      startDate: '2026-12-10',
+    },
+  });
+  assert.equal(badSub.status, 400);
+
+  const okSub = await invokeHandler(subscriptionsHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: {
+      productId: 'prod_milk',
+      variantType: 'HALF',
+      quantity: 2,
+      frequency: 'DAILY',
+      slot: 'MORNING',
+      customerName: 'Ravi',
+      houseNo: '12-1',
+      streetLocality: 'Trunk Road',
+      pinCode: '524201',
+      startDate: '2026-12-10',
+    },
+  });
+  assert.equal(okSub.status, 201);
+  assert.equal(okSub.json.subscription.unit_price_inr, 37);
+
+  // Public enquiry submission works and is persisted; admin can resolve
+  const enqRes = await invokeHandler(customerHandler, {
+    method: 'POST',
+    body: {
+      action: 'submit_enquiry',
+      customerName: 'Sita',
+      phone: '9876543211',
+      category: 'Bulk Order',
+      message: 'Need 20L buffalo milk for function',
+    },
+  });
+  assert.equal(enqRes.status, 201);
+  const enqId = enqRes.json.enquiry.id;
+
+  const custResolve = await invokeHandler(customerHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${customerToken}` },
+    body: { action: 'resolve_enquiry', id: enqId },
+  });
+  assert.equal(custResolve.status, 403);
+
+  const adminResolve = await invokeHandler(customerHandler, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${adminToken}` },
+    body: { action: 'resolve_enquiry', id: enqId },
+  });
+  assert.equal(adminResolve.status, 200);
+  assert.equal(dbState.enquiries[0].status, 'Resolved');
+});

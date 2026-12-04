@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Download, MessageCircle, Printer, X } from 'lucide-react';
 import { VSR_ASSETS, VSR_CONSTANTS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
@@ -6,6 +6,16 @@ import { downloadBrandedInvoicePdf, openWhatsAppForOrder } from '../utils/extern
 
 export const InvoiceModal: React.FC = () => {
   const { invoiceOrder, closeInvoiceModal, showToast } = useStore();
+
+  useEffect(() => {
+    if (!invoiceOrder) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeInvoiceModal();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [invoiceOrder, closeInvoiceModal]);
+
   if (!invoiceOrder) return null;
 
   const dateStr = new Date(invoiceOrder.createdAtMillis).toLocaleString('en-IN');

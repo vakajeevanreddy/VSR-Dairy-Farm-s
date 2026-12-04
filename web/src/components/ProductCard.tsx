@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingBag, ArrowRight } from 'lucide-react';
+import { ArrowRight, Heart, ShoppingBag, Star } from 'lucide-react';
 import { DairyProduct, VariantType } from '../types/dairy';
 import { productLabelFor, productPriceFor, VSR_CONSTANTS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
@@ -10,87 +10,148 @@ interface ProductCardProps {
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
-  const { selectedVariants, selectProductVariant, addToCart } = useStore();
+  const {
+    selectedVariants,
+    selectProductVariant,
+    addToCart,
+    wishlistIds,
+    toggleWishlist,
+    reviews,
+  } = useStore();
+
   const variant: VariantType = selectedVariants[product.id] ?? 'FULL';
   const currentPrice = productPriceFor(product, variant);
   const currentLabel = productLabelFor(product, variant);
+  const inWishlist = wishlistIds.includes(product.id);
+  const productReviews = reviews.filter((r) => r.productId === product.id);
+  const avgRating =
+    productReviews.length > 0
+      ? (productReviews.reduce((s, r) => s + r.rating, 0) / productReviews.length).toFixed(1)
+      : '5.0';
+
+  const isLowStock = product.stockQty > 0 && product.stockQty <= product.lowStockThreshold;
+  const inStock = product.isAvailable && product.stockQty > 0;
 
   return (
     <article
-      className="vsr-glass-card vsr-glass-card-strong vsr-glass-card-hover"
+      className="vsr-glass-card vsr-glass-card-strong vsr-glass-card-hover vsr-fade-up"
       style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14 }}
     >
-      <Link
-        to={`/product/${product.slug}`}
-        style={{
-          position: 'relative',
-          display: 'block',
-          borderRadius: 16,
-          overflow: 'hidden',
-          aspectRatio: '4 / 3',
-          border: '1px solid var(--glass-border)',
-        }}
-      >
-        <img
-          src={product.imageUrl}
-          alt={`${product.name} with ${VSR_CONSTANTS.LOGO_TITLE} branding`}
-          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-        />
-        <span
-          style={{
-            position: 'absolute',
-            top: 10,
-            left: 10,
-            padding: '5px 10px',
-            borderRadius: 999,
-            fontSize: '0.75rem',
-            fontWeight: 800,
-            color: '#fff',
-            background:
-              product.isAvailable && product.stockQty > 0
-                ? 'rgba(11, 59, 69, 0.92)'
-                : 'rgba(179, 38, 30, 0.92)',
-            border: '1px solid rgba(255,255,255,0.45)',
-          }}
-        >
-          {product.isAvailable && product.stockQty > 0
-            ? `Fresh Stock (${product.stockQty})`
-            : 'Sold Out'}
-        </span>
-        <span
-          style={{
-            position: 'absolute',
-            bottom: 10,
-            right: 10,
-            padding: '6px 12px',
-            borderRadius: 999,
-            fontSize: '0.84rem',
-            fontWeight: 800,
-            color: 'var(--accent-primary)',
-            background: 'var(--glass-fill-strong)',
-            border: '1px solid var(--vsr-saffron)',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
-          }}
-        >
-          ₹{currentPrice} / {currentLabel}
-        </span>
-      </Link>
-
-      <div>
+      <div style={{ position: 'relative' }}>
         <Link
           to={`/product/${product.slug}`}
           style={{
-            textDecoration: 'none',
-            color: 'inherit',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 8,
+            position: 'relative',
+            display: 'block',
+            borderRadius: 16,
+            overflow: 'hidden',
+            aspectRatio: '4 / 3',
+            border: '1px solid var(--glass-border)',
           }}
         >
-          <h3 style={{ margin: 0, fontSize: '1.18rem', fontWeight: 800 }}>{product.name}</h3>
-          <ArrowRight size={17} color="var(--accent-primary)" />
+          <img
+            src={product.imageUrl}
+            alt={`${product.name} with ${VSR_CONSTANTS.LOGO_TITLE} branding`}
+            loading="lazy"
+            decoding="async"
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          />
+          <span
+            style={{
+              position: 'absolute',
+              top: 10,
+              left: 10,
+              padding: '5px 10px',
+              borderRadius: 999,
+              fontSize: '0.74rem',
+              fontWeight: 800,
+              color: '#fff',
+              background: !inStock
+                ? 'rgba(179, 38, 30, 0.92)'
+                : isLowStock
+                ? 'rgba(180, 83, 9, 0.92)'
+                : 'rgba(11, 59, 69, 0.92)',
+              border: '1px solid rgba(255,255,255,0.45)',
+            }}
+          >
+            {!inStock
+              ? 'Sold Out'
+              : isLowStock
+              ? `Only ${product.stockQty} left`
+              : `Fresh Batch (${product.stockQty})`}
+          </span>
+          <span
+            style={{
+              position: 'absolute',
+              bottom: 10,
+              right: 10,
+              padding: '6px 12px',
+              borderRadius: 999,
+              fontSize: '0.84rem',
+              fontWeight: 800,
+              color: 'var(--accent-primary)',
+              background: 'var(--glass-fill-strong)',
+              border: '1px solid var(--vsr-saffron)',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+            }}
+          >
+            ₹{currentPrice} / {currentLabel}
+          </span>
         </Link>
+
+        <button
+          type="button"
+          onClick={() => void toggleWishlist(product.id)}
+          aria-pressed={inWishlist}
+          aria-label={inWishlist ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+          style={{
+            position: 'absolute',
+            top: 10,
+            right: 10,
+            width: 38,
+            height: 38,
+            borderRadius: '50%',
+            border: '1px solid rgba(255,255,255,0.55)',
+            background: 'rgba(8, 16, 30, 0.72)',
+            color: inWishlist ? '#ff5a5f' : '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
+        >
+          <Heart size={17} fill={inWishlist ? '#ff5a5f' : 'none'} />
+        </button>
+      </div>
+
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Link
+            to={`/product/${product.slug}`}
+            style={{
+              textDecoration: 'none',
+              color: 'inherit',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <h3 style={{ margin: 0, fontSize: '1.16rem', fontWeight: 800 }}>{product.name}</h3>
+            <ArrowRight size={16} color="var(--accent-primary)" />
+          </Link>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              color: 'var(--accent-primary)',
+            }}
+          >
+            <Star size={13} fill="currentColor" /> {avgRating} ({productReviews.length})
+          </span>
+        </div>
         <p
           className="vsr-serif-italic"
           style={{
@@ -116,6 +177,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               key={v}
               type="button"
               onClick={() => selectProductVariant(product.id, v)}
+              aria-pressed={active}
               className="vsr-btn"
               style={{
                 minHeight: 40,
@@ -152,12 +214,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         </div>
         <button
           type="button"
-          disabled={!product.isAvailable || product.stockQty <= 0}
-          onClick={() => addToCart(product, variant, 1)}
+          disabled={!inStock}
+          onClick={() => addToCart(product, variant, 1, true)}
           className="vsr-btn vsr-btn-primary"
-          style={{ padding: '10px 18px' }}
+          style={{ padding: '10px 16px' }}
         >
-          <ShoppingBag size={16} /> Add
+          <ShoppingBag size={16} /> Quick Add
         </button>
       </div>
     </article>

@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf';
 import { VSR_ASSETS, VSR_CONSTANTS, normalizeIndianMobile } from '../data/catalog';
 import { Order } from '../types/dairy';
 
@@ -68,7 +67,7 @@ export function sendDeliveryAlertToOwnerWhatsApp(order: Order) {
   openWhatsAppSupport(msg);
 }
 
-export function openUpiPayment(amountInr: number, orderNumber: string) {
+export function buildUpiUri(amountInr: number, orderNumber: string): string {
   const params = new URLSearchParams({
     pa: VSR_CONSTANTS.UPI_ID,
     pn: VSR_CONSTANTS.BRAND_NAME,
@@ -76,7 +75,29 @@ export function openUpiPayment(amountInr: number, orderNumber: string) {
     am: String(amountInr),
     cu: 'INR',
   });
-  window.location.href = `upi://pay?${params.toString()}`;
+  return `upi://pay?${params.toString()}`;
+}
+
+export function openUpiPayment(amountInr: number, orderNumber: string) {
+  window.location.href = buildUpiUri(amountInr, orderNumber);
+}
+
+export function exportCsvReport(filename: string, headers: string[], rows: Array<Array<string | number>>) {
+  const escapeCell = (val: string | number) => {
+    const str = String(val ?? '');
+    if (/[",\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+    return str;
+  };
+  const csv = [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 export function openMapsToKavaliHub() {
@@ -158,6 +179,7 @@ function loadImageAsDataUrl(src: string): Promise<string | null> {
 }
 
 export async function downloadBrandedInvoicePdf(order: Order): Promise<void> {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 

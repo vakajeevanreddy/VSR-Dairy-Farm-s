@@ -6,10 +6,12 @@ import imgPaneer from '../assets/img_paneer.jpg';
 import imgVsrLogo from '../assets/img_vsr_logo.png';
 import {
   CartItem,
+  CustomerTestimonial,
   DairyProduct,
   KavaliDeliveryZone,
   OrderStatus,
   PriceBreakdown,
+  ProductReview,
   VariantType,
 } from '../types/dairy';
 
@@ -36,7 +38,6 @@ export const VSR_CONSTANTS = {
   LANDMARK: 'Sai Baba Temple, Kavali',
   MAPS_LAT: 14.9132,
   MAPS_LNG: 79.993,
-  OWNER_PIN: '1980',
   DEFAULT_RIDER_NAME: 'Suresh (VSR Rider)',
   DEFAULT_RIDER_PHONE: '+91 81437 13538',
   THANK_YOU_MESSAGE: 'Thanks for shopping! Have a nice day!',
@@ -95,6 +96,8 @@ export const KAVALI_ZONES: KavaliDeliveryZone[] = [
     minOrderInr: 50,
     distanceKm: 0.6,
     etaMinutes: 12,
+    lat: 14.9132,
+    lng: 79.993,
   },
   {
     id: 'kavali-trunk-road',
@@ -106,6 +109,8 @@ export const KAVALI_ZONES: KavaliDeliveryZone[] = [
     minOrderInr: 50,
     distanceKm: 1.8,
     etaMinutes: 18,
+    lat: 14.9195,
+    lng: 79.9885,
   },
   {
     id: 'kavali-station',
@@ -117,6 +122,8 @@ export const KAVALI_ZONES: KavaliDeliveryZone[] = [
     minOrderInr: 50,
     distanceKm: 2.6,
     etaMinutes: 24,
+    lat: 14.9114,
+    lng: 79.9781,
   },
   {
     id: 'kavali-maddurupadu',
@@ -128,6 +135,8 @@ export const KAVALI_ZONES: KavaliDeliveryZone[] = [
     minOrderInr: 50,
     distanceKm: 4.5,
     etaMinutes: 32,
+    lat: 14.928,
+    lng: 80.012,
   },
   {
     id: 'kavali-thummalapenta',
@@ -139,6 +148,8 @@ export const KAVALI_ZONES: KavaliDeliveryZone[] = [
     minOrderInr: 50,
     distanceKm: 5.4,
     etaMinutes: 36,
+    lat: 14.91,
+    lng: 80.036,
   },
   {
     id: 'allur-coastal',
@@ -150,6 +161,8 @@ export const KAVALI_ZONES: KavaliDeliveryZone[] = [
     minOrderInr: 50,
     distanceKm: 17.5,
     etaMinutes: 48,
+    lat: 14.688,
+    lng: 80.052,
   },
   {
     id: 'bogole-nh16',
@@ -161,6 +174,8 @@ export const KAVALI_ZONES: KavaliDeliveryZone[] = [
     minOrderInr: 50,
     distanceKm: 11.2,
     etaMinutes: 38,
+    lat: 14.815,
+    lng: 79.994,
   },
   {
     id: 'dagadarthi-villages',
@@ -172,6 +187,8 @@ export const KAVALI_ZONES: KavaliDeliveryZone[] = [
     minOrderInr: 50,
     distanceKm: 14.0,
     etaMinutes: 42,
+    lat: 14.774,
+    lng: 79.927,
   },
 ];
 
@@ -184,16 +201,49 @@ export const INITIAL_PRODUCTS: DairyProduct[] = [
     shortDescription:
       'Rich, creamy whole buffalo milk collected fresh every morning from our Kavali pasture.',
     fullDescription:
-      'Thick, naturally creamy Murrah buffalo milk chilled immediately after morning and evening milking. Packed in tamper-evident VSR Milk Products bottles and pouches for daily family nutrition, tea, coffee, and home curd setting.',
+      'Thick, naturally creamy whole buffalo milk chilled immediately after morning and evening milking. Packed in tamper-evident VSR Milk Products bottles and pouches for daily family nutrition, tea, coffee, and home curd setting.',
     storageInfo: 'Keep refrigerated at 4°C or below. Boil gently before consumption.',
     shelfLife: '24–48 hours refrigerated',
-    ingredients: '100% Whole Buffalo Milk',
+    ingredients: '100% Whole Buffalo Milk (No added water or preservatives)',
+    freshnessNote: 'Milked twice daily at 5:30 AM & 4:30 PM, rapidly chilled to 4°C',
+    qualityHighlights: [
+      'Drawn fresh twice a day at our Kavali family farm',
+      'Lactometer richness check prior to hygienic chilling',
+      'Zero added water, milk powder, or synthetic preservatives',
+    ],
+    nutrition: {
+      servingSize: '100 ml',
+      energyKcal: 105,
+      proteinG: 4.2,
+      fatG: 7.5,
+      carbsG: 4.9,
+      calciumMg: 195,
+    },
+    gallery: [
+      {
+        src: imgMilk,
+        alt: 'VSR Dairy Farms Fresh Buffalo Milk bottle and creamy glass',
+        caption: 'Fresh morning buffalo milk batch',
+      },
+      {
+        src: imgFarmHero,
+        alt: 'VSR Dairy Farms Kavali pasture',
+        caption: 'From our Kavali farm since 1980',
+      },
+      {
+        src: imgCurd,
+        alt: 'Thick buffalo milk sets into creamy home curd',
+        caption: 'Thick cream ideal for tea & home curd',
+      },
+    ],
+    relatedProductIds: ['prod_curd', 'prod_ghee', 'prod_paneer'],
     imageUrl: imgMilk,
     halfLabel: '500 ml',
     halfPriceInr: 37,
     fullLabel: '1 Litre',
     fullPriceInr: 75,
     stockQty: 60,
+    lowStockThreshold: 12,
     isAvailable: true,
   },
   {
@@ -204,16 +254,49 @@ export const INITIAL_PRODUCTS: DairyProduct[] = [
     shortDescription:
       'Soft, pillowy malai paneer crafted in small batches from rich buffalo milk.',
     fullDescription:
-      'Hand-pressed fresh buffalo milk paneer with high protein density and a velvety bite that stays soft in curries, tikka grills, and home recipes without crumbling.',
+      'Hand-pressed fresh buffalo milk paneer with a tender, velvety bite that stays soft in curries, tikka grills, and family recipes without turning rubbery or crumbling.',
     storageInfo: 'Store chilled between 2°C and 4°C. Soak cubes in warm water for 10 mins before cooking.',
     shelfLife: '4 days refrigerated',
-    ingredients: 'Buffalo Milk Solids, Food-Grade Natural Citric Coagulant',
+    ingredients: 'Whole Buffalo Milk Solids, Food-Grade Natural Citric Coagulant',
+    freshnessNote: 'Small-batch hand pressed daily — never frozen prior to delivery',
+    qualityHighlights: [
+      'Prepared in clean stainless vessels from fresh morning milk',
+      'High moisture-retained soft malai texture',
+      'Delivered cold straight from Sai Baba Temple hub',
+    ],
+    nutrition: {
+      servingSize: '100 g',
+      energyKcal: 295,
+      proteinG: 18.5,
+      fatG: 22.0,
+      carbsG: 3.4,
+      calciumMg: 460,
+    },
+    gallery: [
+      {
+        src: imgPaneer,
+        alt: 'VSR Fresh Buffalo Malai Paneer block and cubes',
+        caption: 'Soft, hand-pressed malai paneer',
+      },
+      {
+        src: imgMilk,
+        alt: 'Prepared from rich whole buffalo milk',
+        caption: 'Crafted from 100% whole buffalo milk',
+      },
+      {
+        src: imgFarmHero,
+        alt: 'VSR Dairy Farms Kavali pasture',
+        caption: 'Small-batch farm preparation',
+      },
+    ],
+    relatedProductIds: ['prod_ghee', 'prod_milk', 'prod_curd'],
     imageUrl: imgPaneer,
     halfLabel: '500 g',
     halfPriceInr: 225,
     fullLabel: '1 kg',
     fullPriceInr: 450,
     stockQty: 32,
+    lowStockThreshold: 8,
     isAvailable: true,
   },
   {
@@ -225,15 +308,48 @@ export const INITIAL_PRODUCTS: DairyProduct[] = [
       'Aromatic, golden-granular traditional buffalo ghee slow-clarified for authentic taste.',
     fullDescription:
       'Slow-simmered cultured buffalo butter clarified into fragrant, danedar (granular) VSR Pure Ghee. Ideal for steamed rice, festival sweets, daily rotis, and wholesome cooking.',
-    storageInfo: 'Store in a cool, dry place with the jar lid tightly closed. Use a dry spoon.',
+    storageInfo: 'Store in a cool, dry place with the jar lid tightly closed. Always use a dry spoon.',
     shelfLife: '6 months at ambient temperature',
-    ingredients: 'Clarified Buffalo Milk Fat',
+    ingredients: '100% Clarified Cultured Buffalo Milk Fat',
+    freshnessNote: 'Slow-simmered traditional batches sealed warm in airtight jars',
+    qualityHighlights: [
+      'Natural danedar granular texture and rich aroma',
+      'Pure cultured buffalo butter fat — zero blended vegetable oils',
+      'Small-batch quality monitored personally by CH. Harish',
+    ],
+    nutrition: {
+      servingSize: '100 g',
+      energyKcal: 895,
+      proteinG: 0.0,
+      fatG: 99.5,
+      carbsG: 0.0,
+      calciumMg: 0,
+    },
+    gallery: [
+      {
+        src: imgGhee,
+        alt: 'VSR Pure Ghee golden granular jar',
+        caption: 'Rich aromatic danedar buffalo ghee',
+      },
+      {
+        src: imgCurd,
+        alt: 'Churned from cultured farm curd',
+        caption: 'Cultured traditionally from farm curd',
+      },
+      {
+        src: imgFarmHero,
+        alt: 'VSR Dairy Farms heritage pasture',
+        caption: 'Traditional preparation since 1980',
+      },
+    ],
+    relatedProductIds: ['prod_milk', 'prod_paneer', 'prod_curd'],
     imageUrl: imgGhee,
     halfLabel: '500 g',
     halfPriceInr: 425,
     fullLabel: '1 kg',
     fullPriceInr: 850,
     stockQty: 28,
+    lowStockThreshold: 6,
     isAvailable: true,
   },
   {
@@ -244,17 +360,127 @@ export const INITIAL_PRODUCTS: DairyProduct[] = [
     shortDescription:
       'Thick, naturally set creamy buffalo curd with mild sweetness and live cultures.',
     fullDescription:
-      'Set fresh daily from full-cream buffalo milk using our heirloom farm starter culture. Smooth, dense texture perfect for meals, buttermilk, and lassi.',
+      'Set fresh daily from full-cream buffalo milk using our heirloom farm starter culture. Smooth, dense texture ideal for everyday meals, buttermilk, and refreshing lassi.',
     storageInfo: 'Keep refrigerated at 4°C immediately upon delivery.',
     shelfLife: '3 days refrigerated',
-    ingredients: 'Pasteurized Buffalo Milk, Live Active Curd Cultures',
+    ingredients: 'Pasteurized Whole Buffalo Milk, Live Active Curd Cultures',
+    freshnessNote: 'Set overnight in temperature-controlled batches for natural cream top',
+    qualityHighlights: [
+      'Dense, creamy set with naturally mild sweet finish',
+      'Prepared from fresh pasteurized buffalo milk daily',
+      'Zero thickeners, starches, or stabilizers added',
+    ],
+    nutrition: {
+      servingSize: '100 g',
+      energyKcal: 96,
+      proteinG: 4.0,
+      fatG: 6.8,
+      carbsG: 4.5,
+      calciumMg: 150,
+    },
+    gallery: [
+      {
+        src: imgCurd,
+        alt: 'VSR Fresh Creamy Buffalo Curd',
+        caption: 'Naturally thick set buffalo curd',
+      },
+      {
+        src: imgMilk,
+        alt: 'Made from full-cream VSR Buffalo Milk',
+        caption: 'Set from full-cream morning milk',
+      },
+      {
+        src: imgGhee,
+        alt: 'Pairs with VSR Pure Ghee for Andhra meals',
+        caption: 'Wholesome companion for family meals',
+      },
+    ],
+    relatedProductIds: ['prod_milk', 'prod_ghee', 'prod_paneer'],
     imageUrl: imgCurd,
     halfLabel: '500 g',
     halfPriceInr: 45,
     fullLabel: '1 kg',
     fullPriceInr: 90,
     stockQty: 45,
+    lowStockThreshold: 10,
     isAvailable: true,
+  },
+];
+
+export const KAVALI_TESTIMONIALS: CustomerTestimonial[] = [
+  {
+    id: 'test-1',
+    name: 'Padmavathi & Family',
+    area: 'Sai Baba Temple Road, Kavali',
+    sinceYear: 'Customer since 2011',
+    quote:
+      'Our morning tea and coffee have never been richer. VSR riders arrive punctually around 6:30 AM without missing a single day.',
+    favoriteProduct: 'Fresh Buffalo Milk (1 L Daily)',
+  },
+  {
+    id: 'test-2',
+    name: 'Raghavendra Rao',
+    area: 'Vengal Rao Nagar, Kavali',
+    sinceYear: 'Customer since 2016',
+    quote:
+      'Their slow-simmered ghee fills the entire kitchen with pure aroma, and the paneer stays super soft in Sunday curries.',
+    favoriteProduct: 'Pure Ghee & Fresh Paneer',
+  },
+  {
+    id: 'test-3',
+    name: 'Sravani Reddy',
+    area: 'Railway Station Road, Kavali',
+    sinceYear: 'Customer since 2019',
+    quote:
+      'Thick, mildly sweet curd that never turns watery. Pausing delivery when we travel is effortless right from the dashboard.',
+    favoriteProduct: 'Fresh Curd & Buffalo Milk',
+  },
+];
+
+export const INITIAL_REVIEWS: ProductReview[] = [
+  {
+    id: 'rev-1',
+    productId: 'prod_milk',
+    customerPhone: '9848011223',
+    customerName: 'Lakshmi Narayana (Kavali)',
+    rating: 5,
+    title: 'Thick malai layer every single morning',
+    comment: 'Genuinely pure buffalo milk. Once boiled, the cream layer is rich and sets effortlessly into curd.',
+    verifiedPurchase: true,
+    createdAtMillis: Date.now() - 86400_000 * 6,
+  },
+  {
+    id: 'rev-2',
+    productId: 'prod_paneer',
+    customerPhone: '9440122334',
+    customerName: 'Anusha K (Trunk Road)',
+    rating: 5,
+    title: 'Softest paneer in Kavali',
+    comment: 'No rubbery chewiness at all. Freshly made taste makes paneer butter masala turn out restaurant-grade.',
+    verifiedPurchase: true,
+    createdAtMillis: Date.now() - 86400_000 * 4,
+  },
+  {
+    id: 'rev-3',
+    productId: 'prod_ghee',
+    customerPhone: '9989033445',
+    customerName: 'Subba Rao (Musunuru)',
+    rating: 5,
+    title: 'Authentic granular danedar aroma',
+    comment: 'Reminds us of homemade village ghee. The 1 kg jar goes a long way for meals and festive sweets.',
+    verifiedPurchase: true,
+    createdAtMillis: Date.now() - 86400_000 * 9,
+  },
+  {
+    id: 'rev-4',
+    productId: 'prod_curd',
+    customerPhone: '9000144556',
+    customerName: 'Keerthi M (Sai Baba Temple Rd)',
+    rating: 5,
+    title: 'Zero sourness, creamy set',
+    comment: 'Delivered chilled every morning. Thick enough to scoop cleanly and makes wonderful buttermilk.',
+    verifiedPurchase: true,
+    createdAtMillis: Date.now() - 86400_000 * 2,
   },
 ];
 
@@ -281,6 +507,38 @@ export function findZoneByPinOrArea(pinCode: string, areaHint = ''): KavaliDeliv
     if (exact) return exact;
   }
   return KAVALI_ZONES.find((z) => z.pinCode === cleanPin) ?? null;
+}
+
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const r = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function findNearestKavaliZone(lat: number, lng: number): {
+  zone: KavaliDeliveryZone | null;
+  distanceFromHubKm: number;
+} {
+  const distanceFromHubKm =
+    Math.round(haversineKm(lat, lng, VSR_CONSTANTS.MAPS_LAT, VSR_CONSTANTS.MAPS_LNG) * 10) / 10;
+  if (distanceFromHubKm > 28) {
+    return { zone: null, distanceFromHubKm };
+  }
+  let best = KAVALI_ZONES[0];
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const z of KAVALI_ZONES) {
+    const d = haversineKm(lat, lng, z.lat, z.lng);
+    if (d < bestDist) {
+      bestDist = d;
+      best = z;
+    }
+  }
+  return { zone: best, distanceFromHubKm };
 }
 
 export function evaluateCoupon(rawCode: string, subtotalInr: number) {

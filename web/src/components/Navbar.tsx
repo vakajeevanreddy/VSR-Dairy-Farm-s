@@ -1,21 +1,32 @@
 import React from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
+  CalendarCheck,
   Clock,
+  Headphones,
   Home,
   Moon,
+  ShieldCheck,
   ShoppingCart,
   Store,
   Sun,
-  Headphones,
   User,
-  ShieldCheck,
+  UserCircle2,
 } from 'lucide-react';
 import { VSR_ASSETS, VSR_CONSTANTS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 
 export const Navbar: React.FC = () => {
-  const { themeMode, isDarkTheme, cycleThemeMode, session, openLoginModal, cartCount } = useStore();
+  const {
+    themeMode,
+    isDarkTheme,
+    cycleThemeMode,
+    session,
+    openLoginModal,
+    cartCount,
+    openCartDrawer,
+    unreadNotificationCount,
+  } = useStore();
 
   const themeLabel =
     themeMode === 'AUTO' ? (isDarkTheme ? 'Auto • Night' : 'Auto • Day') : themeMode === 'DAY' ? 'Day' : 'Night';
@@ -23,8 +34,9 @@ export const Navbar: React.FC = () => {
   const navItems = [
     { to: '/', label: 'Home', icon: Home },
     { to: '/shop', label: 'Shop', icon: Store },
-    { to: '/cart', label: 'Cart', icon: ShoppingCart, badge: cartCount },
+    { to: '/subscriptions', label: 'Plans', icon: CalendarCheck },
     { to: '/track', label: 'Track', icon: Clock },
+    { to: '/account', label: 'Account', icon: UserCircle2, badge: unreadNotificationCount },
     { to: '/support', label: 'Support', icon: Headphones },
   ];
 
@@ -49,7 +61,7 @@ export const Navbar: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 12,
+            gap: 10,
           }}
         >
           <Link
@@ -57,7 +69,7 @@ export const Navbar: React.FC = () => {
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 12,
+              gap: 10,
               textDecoration: 'none',
               color: 'inherit',
               minWidth: 0,
@@ -65,8 +77,8 @@ export const Navbar: React.FC = () => {
           >
             <div
               style={{
-                width: 48,
-                height: 48,
+                width: 46,
+                height: 46,
                 borderRadius: '50%',
                 background: '#ffffff',
                 border: '2px solid var(--vsr-saffron)',
@@ -88,7 +100,7 @@ export const Navbar: React.FC = () => {
               <div
                 style={{
                   fontWeight: 800,
-                  fontSize: '1.05rem',
+                  fontSize: '1.02rem',
                   lineHeight: 1.15,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
@@ -100,7 +112,7 @@ export const Navbar: React.FC = () => {
               <div
                 className="vsr-serif-italic"
                 style={{
-                  fontSize: '0.78rem',
+                  fontSize: '0.76rem',
                   color: 'var(--accent-primary)',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
@@ -119,7 +131,7 @@ export const Navbar: React.FC = () => {
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 6,
+              gap: 4,
             }}
           >
             {navItems.map((item) => {
@@ -132,19 +144,18 @@ export const Navbar: React.FC = () => {
                   style={({ isActive }) => ({
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 6,
-                    padding: '9px 14px',
+                    gap: 5,
+                    padding: '8px 12px',
                     borderRadius: 999,
-                    fontSize: '0.88rem',
+                    fontSize: '0.85rem',
                     fontWeight: 700,
                     textDecoration: 'none',
                     color: isActive ? '#ffffff' : 'var(--text-primary)',
                     background: isActive ? 'var(--vsr-saffron)' : 'transparent',
-                    border: isActive ? '1px solid transparent' : '1px solid transparent',
                     transition: 'all 0.2s ease',
                   })}
                 >
-                  <Icon size={16} />
+                  <Icon size={15} />
                   <span>{item.label}</span>
                   {item.badge && item.badge > 0 ? (
                     <span
@@ -152,8 +163,8 @@ export const Navbar: React.FC = () => {
                         background: 'var(--vsr-deep-teal)',
                         color: '#ffffff',
                         borderRadius: 999,
-                        padding: '1px 7px',
-                        fontSize: '0.75rem',
+                        padding: '1px 6px',
+                        fontSize: '0.72rem',
                         fontWeight: 800,
                       }}
                     >
@@ -165,14 +176,46 @@ export const Navbar: React.FC = () => {
             })}
           </nav>
 
-          {/* Theme Switcher & OTP Account Pill */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          {/* Cart Drawer Trigger, Theme Switcher & OTP Account Pill */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={openCartDrawer}
+              className="vsr-btn vsr-btn-secondary"
+              style={{
+                minHeight: 40,
+                padding: '6px 12px',
+                borderRadius: 999,
+                fontSize: '0.82rem',
+                borderColor: cartCount > 0 ? 'var(--vsr-saffron)' : 'var(--glass-border)',
+              }}
+              aria-label={`Open shopping cart drawer with ${cartCount} items`}
+            >
+              <ShoppingCart size={15} />
+              <span className="hide-xs">Cart</span>
+              {cartCount > 0 && (
+                <span
+                  style={{
+                    background: 'var(--vsr-saffron)',
+                    color: '#fff',
+                    borderRadius: 999,
+                    padding: '1px 7px',
+                    fontSize: '0.72rem',
+                    fontWeight: 800,
+                  }}
+                >
+                  {cartCount}
+                </span>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={cycleThemeMode}
               className="vsr-btn vsr-btn-secondary"
-              style={{ minHeight: 40, padding: '6px 12px', borderRadius: 999, fontSize: '0.82rem' }}
+              style={{ minHeight: 40, padding: '6px 10px', borderRadius: 999, fontSize: '0.8rem' }}
               title="Switch Day / Night / Auto Glass Theme"
+              aria-label={`Current theme ${themeLabel}. Click to switch theme.`}
             >
               {themeMode === 'DAY' ? (
                 <Sun size={15} />
@@ -181,7 +224,7 @@ export const Navbar: React.FC = () => {
               ) : (
                 <Clock size={15} />
               )}
-              <span className="hide-xs">{themeLabel}</span>
+              <span className="hide-sm">{themeLabel}</span>
             </button>
 
             <button
@@ -199,7 +242,7 @@ export const Navbar: React.FC = () => {
               }}
             >
               {session.isVerified ? <ShieldCheck size={15} /> : <User size={15} />}
-              <span>{session.isVerified ? 'Verified' : 'Login'}</span>
+              <span className="hide-xs">{session.isVerified ? 'Verified' : 'Login'}</span>
             </button>
           </div>
         </div>
@@ -220,7 +263,7 @@ export const Navbar: React.FC = () => {
           borderTop: '1px solid var(--glass-border)',
           display: 'none',
           justifyContent: 'space-around',
-          padding: '8px 6px calc(8px + env(safe-area-inset-bottom))',
+          padding: '8px 4px calc(8px + env(safe-area-inset-bottom))',
         }}
       >
         {navItems.map((item) => {
@@ -234,27 +277,27 @@ export const Navbar: React.FC = () => {
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: 3,
+                gap: 2,
                 textDecoration: 'none',
                 color: isActive ? 'var(--accent-primary)' : 'var(--text-muted)',
                 fontWeight: isActive ? 800 : 600,
-                fontSize: '0.73rem',
+                fontSize: '0.7rem',
                 position: 'relative',
-                padding: '4px 10px',
+                padding: '4px 6px',
               })}
             >
-              <Icon size={20} />
+              <Icon size={19} />
               <span>{item.label}</span>
               {item.badge && item.badge > 0 ? (
                 <span
                   style={{
                     position: 'absolute',
                     top: -2,
-                    right: 4,
+                    right: 2,
                     background: 'var(--vsr-saffron)',
                     color: '#fff',
                     borderRadius: 999,
-                    fontSize: '0.68rem',
+                    fontSize: '0.65rem',
                     fontWeight: 800,
                     padding: '0 5px',
                   }}
@@ -268,7 +311,10 @@ export const Navbar: React.FC = () => {
       </nav>
 
       <style>{`
-        @media (max-width: 820px) {
+        @media (max-width: 960px) {
+          .hide-sm { display: none; }
+        }
+        @media (max-width: 860px) {
           .desktop-nav { display: none !important; }
           .mobile-bottom-nav { display: flex !important; }
         }

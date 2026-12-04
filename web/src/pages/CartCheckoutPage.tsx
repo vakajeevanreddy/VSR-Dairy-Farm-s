@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  BookmarkCheck,
   CheckCircle2,
+  Clock,
   MapPin,
   Minus,
   Plus,
@@ -9,8 +11,9 @@ import {
   ShoppingCart,
   Tag,
   Trash2,
+  Wallet,
 } from 'lucide-react';
-import { KAVALI_ZONES } from '../data/catalog';
+import { KAVALI_ZONES, VSR_CONSTANTS, findZoneByPinOrArea } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { PaymentMethod } from '../types/dairy';
 
@@ -33,57 +36,92 @@ export const CartCheckoutPage: React.FC = () => {
     setCheckoutLocality,
     priceBreakdown,
     session,
+    savedAddresses,
+    saveAddress,
     openLoginModal,
+    isPlacingOrder,
     placeOrder,
   } = useStore();
 
   const [customerName, setCustomerName] = useState(session.name);
+  const [customerEmail, setCustomerEmail] = useState(session.email);
   const [houseNo, setHouseNo] = useState(session.houseNo);
   const [deliveryNotes, setDeliveryNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
+  const [saveThisAddress, setSaveThisAddress] = useState(false);
+  const [addressLabel, setAddressLabel] = useState<'Home' | 'Work' | 'Family'>('Home');
+
+  useEffect(() => {
+    document.title = `Checkout • ${VSR_CONSTANTS.BRAND_NAME}`;
+  }, []);
 
   useEffect(() => {
     if (session.name) setCustomerName((prev) => prev || session.name);
+    if (session.email) setCustomerEmail((prev) => prev || session.email);
     if (session.houseNo) setHouseNo((prev) => prev || session.houseNo);
-  }, [session.name, session.houseNo]);
+  }, [session.name, session.email, session.houseNo]);
+
+  const activeZone = findZoneByPinOrArea(checkoutPinCode, checkoutLocality);
 
   if (cart.length === 0) {
     return (
-      <div className="vsr-glass-card vsr-glass-card-strong" style={{ textAlign: 'center', padding: 40 }}>
+      <div className="vsr-glass-card vsr-glass-card-strong vsr-fade-up" style={{ textAlign: 'center', padding: 40 }}>
         <ShoppingCart size={46} color="var(--accent-primary)" />
         <h2 style={{ marginBottom: 6 }}>Your VSR Dairy cart is empty</h2>
         <p className="vsr-serif-italic" style={{ color: 'var(--text-muted)', marginTop: 0 }}>
           Add fresh buffalo milk, paneer, ghee or curd to place a Kavali doorstep order.
         </p>
-        <Link to="/shop" className="vsr-btn vsr-btn-primary" style={{ marginTop: 10 }}>
-          Browse Dairy Shop
-        </Link>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+          <Link to="/shop" className="vsr-btn vsr-btn-primary">
+            Browse Dairy Shop
+          </Link>
+          <Link to="/subscriptions" className="vsr-btn vsr-btn-secondary">
+            Start Daily Milk Plan
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const handleCheckout = (e: React.FormEvent) => {
+  const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    const order = placeOrder({
+    if (isPlacingOrder) return;
+
+    if (saveThisAddress && houseNo.trim()) {
+      await saveAddress({
+        label: addressLabel,
+        recipientName: customerName.trim() || session.name || 'Customer',
+        houseNo: houseNo.trim(),
+        streetLocality: checkoutLocality.trim(),
+        city: 'Kavali',
+        pinCode: checkoutPinCode.trim(),
+        landmark: deliveryNotes.trim(),
+        isDefault: savedAddresses.length === 0,
+      });
+    }
+
+    const order = await placeOrder({
       customerName: customerName || session.name,
+      customerEmail: customerEmail || session.email,
       houseNo,
       streetLocality: checkoutLocality,
       pinCode: checkoutPinCode,
       deliveryNotes,
       paymentMethod,
     });
+
     if (order) {
       navigate('/track');
     }
   };
 
   return (
-    <div className="vsr-grid-2" style={{ alignItems: 'start' }}>
+    <div className="vsr-grid-2 vsr-fade-up" style={{ alignItems: 'start' }}>
       {/* Left Column: Basket Items & Coupon */}
       <div style={{ display: 'grid', gap: 16 }}>
         <div
           className="vsr-glass-card vsr-glass-card-strong"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}
         >
           <div>
             <h1 style={{ margin: 0, fontSize: '1.55rem', fontWeight: 800 }}>Cart &amp; Checkout</h1>
@@ -132,6 +170,7 @@ export const CartCheckoutPage: React.FC = () => {
                   onClick={() => updateCartQty(item.key, item.quantity - 1)}
                   className="vsr-btn vsr-btn-secondary"
                   style={{ minHeight: 34, padding: '4px 9px' }}
+                  aria-label={`Decrease quantity of ${item.productName}`}
                 >
                   <Minus size={14} />
                 </button>
@@ -141,6 +180,7 @@ export const CartCheckoutPage: React.FC = () => {
                   onClick={() => updateCartQty(item.key, item.quantity + 1)}
                   className="vsr-btn vsr-btn-secondary"
                   style={{ minHeight: 34, padding: '4px 9px' }}
+                  aria-label={`Increase quantity of ${item.productName}`}
                 >
                   <Plus size={14} />
                 </button>
@@ -163,6 +203,7 @@ export const CartCheckoutPage: React.FC = () => {
               type="text"
               className="vsr-input"
               placeholder="Enter coupon code"
+              aria-label="Coupon code"
               value={couponInput}
               onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
             />
@@ -176,10 +217,21 @@ export const CartCheckoutPage: React.FC = () => {
               </button>
             )}
           </div>
+          {priceBreakdown.couponMessage && (
+            <div
+              style={{
+                fontSize: '0.83rem',
+                fontWeight: 700,
+                color: appliedCoupon ? 'var(--status-success)' : 'var(--status-error)',
+              }}
+            >
+              {priceBreakdown.couponMessage}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Right Column: OTP Gate + Address + Payment */}
+      {/* Right Column: OTP Gate + Saved Addresses + Address Form + Payment */}
       <form onSubmit={handleCheckout} style={{ display: 'grid', gap: 16 }}>
         {/* OTP Gate */}
         <div className="vsr-glass-card vsr-glass-card-strong">
@@ -198,7 +250,7 @@ export const CartCheckoutPage: React.FC = () => {
                 </div>
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                   {session.isVerified
-                    ? 'Ready for instant invoice & delivery updates'
+                    ? 'Ready for instant invoice, order receipts & delivery updates'
                     : 'Verify your mobile number via OTP to place your order'}
                 </div>
               </div>
@@ -209,10 +261,66 @@ export const CartCheckoutPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Saved Addresses Quick Selector */}
+        {savedAddresses.length > 0 && (
+          <div className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: '0.96rem' }}>
+                <BookmarkCheck size={17} color="var(--accent-primary)" /> Quick Pick Saved Address
+              </div>
+              <Link to="/account" style={{ fontSize: '0.8rem', color: 'var(--accent-secondary)', fontWeight: 700 }}>
+                Manage
+              </Link>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {savedAddresses.map((addr) => {
+                const isSelected =
+                  houseNo.trim() === addr.houseNo.trim() && checkoutPinCode.trim() === addr.pinCode.trim();
+                return (
+                  <button
+                    key={addr.id}
+                    type="button"
+                    onClick={() => {
+                      setCustomerName(addr.recipientName || customerName);
+                      setHouseNo(addr.houseNo);
+                      setCheckoutLocality(addr.streetLocality);
+                      setCheckoutPinCode(addr.pinCode);
+                      if (addr.landmark) setDeliveryNotes(addr.landmark);
+                    }}
+                    className="vsr-btn"
+                    style={{
+                      minHeight: 38,
+                      padding: '6px 12px',
+                      fontSize: '0.8rem',
+                      borderRadius: 12,
+                      background: isSelected ? 'rgba(249, 115, 22, 0.16)' : 'var(--chip-bg)',
+                      borderColor: isSelected ? 'var(--vsr-saffron)' : 'var(--glass-border)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <strong>{addr.label}:</strong> {addr.houseNo}, {addr.pinCode}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Kavali Address Card */}
         <div className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: '1.08rem' }}>
-            <MapPin size={18} color="var(--accent-primary)" /> Kavali Delivery Address
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: '1.08rem' }}>
+              <MapPin size={18} color="var(--accent-primary)" /> Kavali Delivery Address
+            </div>
+            {activeZone ? (
+              <span className="vsr-pill" style={{ fontSize: '0.75rem', color: 'var(--status-success)', borderColor: 'var(--status-success)' }}>
+                <Clock size={12} /> ETA {activeZone.etaMinutes} min
+              </span>
+            ) : (
+              <span className="vsr-pill" style={{ fontSize: '0.75rem', color: 'var(--status-error)', borderColor: 'var(--status-error)' }}>
+                Check PIN
+              </span>
+            )}
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -243,19 +351,44 @@ export const CartCheckoutPage: React.FC = () => {
             })}
           </div>
 
-          <div>
-            <label className="vsr-label" htmlFor="checkout-name">
-              Full Name *
-            </label>
-            <input
-              id="checkout-name"
-              required
-              type="text"
-              className="vsr-input"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="e.g. Lakshmi"
-            />
+          {activeZone ? (
+            <div style={{ fontSize: '0.8rem', color: 'var(--status-success)', fontWeight: 700 }}>
+              Window: {activeZone.deliveryWindow}
+            </div>
+          ) : (
+            <div style={{ fontSize: '0.8rem', color: 'var(--status-error)', fontWeight: 700 }}>
+              PIN {checkoutPinCode || '—'} is outside our active Kavali route (524201, 524202, 524203, 524142, 524301, 524302, 524401).
+            </div>
+          )}
+
+          <div className="vsr-grid-2">
+            <div>
+              <label className="vsr-label" htmlFor="checkout-name">
+                Full Name *
+              </label>
+              <input
+                id="checkout-name"
+                required
+                type="text"
+                className="vsr-input"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="e.g. Lakshmi"
+              />
+            </div>
+            <div>
+              <label className="vsr-label" htmlFor="checkout-email">
+                Email (For Receipts, Optional)
+              </label>
+              <input
+                id="checkout-email"
+                type="email"
+                className="vsr-input"
+                value={customerEmail}
+                onChange={(e) => setCustomerEmail(e.target.value)}
+                placeholder="name@example.com"
+              />
+            </div>
           </div>
 
           <div>
@@ -312,31 +445,61 @@ export const CartCheckoutPage: React.FC = () => {
               className="vsr-input"
               value={deliveryNotes}
               onChange={(e) => setDeliveryNotes(e.target.value)}
-              placeholder="Morning 6:30 AM slot, ring bell..."
+              placeholder="Morning 6:30 AM slot, gate landmark, ring bell..."
             />
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={saveThisAddress}
+                onChange={(e) => setSaveThisAddress(e.target.checked)}
+              />
+              Save this address to my account
+            </label>
+            {saveThisAddress && (
+              <div style={{ display: 'flex', gap: 6 }}>
+                {(['Home', 'Work', 'Family'] as const).map((lbl) => (
+                  <button
+                    key={lbl}
+                    type="button"
+                    onClick={() => setAddressLabel(lbl)}
+                    className="vsr-btn"
+                    style={{
+                      minHeight: 30,
+                      padding: '2px 10px',
+                      fontSize: '0.76rem',
+                      borderRadius: 999,
+                      background: addressLabel === lbl ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
+                      color: addressLabel === lbl ? '#fff' : 'var(--text-primary)',
+                    }}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
         {/* Payment & Summary */}
         <div className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>Payment &amp; Summary</h2>
+          <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Wallet size={18} color="var(--accent-primary)" /> Payment &amp; Summary
+          </h2>
 
           {(
             [
               {
                 id: 'COD' as PaymentMethod,
                 title: 'Cash on Delivery (COD)',
-                sub: 'Pay cash or scan UPI QR when our Kavali rider delivers',
+                sub: 'Pay cash or scan our rider’s UPI QR when your dairy batch arrives at your doorstep.',
               },
               {
                 id: 'UPI' as PaymentMethod,
-                title: 'UPI Payment Link',
-                sub: 'Pay via GPay / PhonePe / Paytm UPI link',
-              },
-              {
-                id: 'WHATSAPP' as PaymentMethod,
-                title: 'Confirm via WhatsApp Order',
-                sub: 'Place order & send itemized bill directly to CH. Harish',
+                title: `Direct UPI Deep-Link (${VSR_CONSTANTS.UPI_ID})`,
+                sub: 'Opens GPay / PhonePe / Paytm right after order placement; submit your 12-digit UTR on the tracking page for an instant receipt.',
               },
             ]
           ).map((opt) => {
@@ -346,7 +509,7 @@ export const CartCheckoutPage: React.FC = () => {
                 key={opt.id}
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
+                  alignItems: 'flex-start',
                   gap: 10,
                   padding: 12,
                   borderRadius: 14,
@@ -360,6 +523,7 @@ export const CartCheckoutPage: React.FC = () => {
                   name="paymentMethod"
                   checked={active}
                   onChange={() => setPaymentMethod(opt.id)}
+                  style={{ marginTop: 4 }}
                 />
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '0.94rem' }}>{opt.title}</div>
@@ -402,8 +566,17 @@ export const CartCheckoutPage: React.FC = () => {
             </div>
           </div>
 
-          <button type="submit" className="vsr-btn vsr-btn-primary" style={{ marginTop: 6 }}>
-            Place Order &amp; Generate Branded Invoice
+          <button
+            type="submit"
+            disabled={isPlacingOrder || !activeZone}
+            className="vsr-btn vsr-btn-primary"
+            style={{ marginTop: 6 }}
+          >
+            {isPlacingOrder
+              ? 'Placing Order...'
+              : paymentMethod === 'UPI'
+              ? 'Place Order & Launch UPI Payment'
+              : 'Place Order & Generate Branded Invoice'}
           </button>
         </div>
       </form>

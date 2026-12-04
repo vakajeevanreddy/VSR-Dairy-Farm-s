@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Bike,
+  LayoutDashboard,
   Lock,
   LockOpen,
   MessageCircle,
@@ -36,6 +37,8 @@ export const SupportOwnerPage: React.FC = () => {
     setIsRiderModeEnabled,
     submitEnquiry,
     resolveEnquiry,
+    isAdminConfigured,
+    claimAdminPasscode,
     unlockOwnerMode,
     lockOwnerMode,
     updateProductPricingAndStock,
@@ -49,6 +52,11 @@ export const SupportOwnerPage: React.FC = () => {
   const [enqMessage, setEnqMessage] = useState('');
   const [ownerPinInput, setOwnerPinInput] = useState('');
   const [ownerPinError, setOwnerPinError] = useState<string | null>(null);
+  const [ownerUnlocking, setOwnerUnlocking] = useState(false);
+
+  useEffect(() => {
+    document.title = `Support & Owner Portal • ${VSR_CONSTANTS.BRAND_NAME}`;
+  }, []);
 
   useEffect(() => {
     if (session.name) setEnqName((prev) => prev || session.name);
@@ -59,9 +67,9 @@ export const SupportOwnerPage: React.FC = () => {
     (o) => o.orderStatus !== 'DELIVERED' && o.orderStatus !== 'CANCELLED',
   ).length;
 
-  const handleEnquirySubmit = (e: React.FormEvent) => {
+  const handleEnquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = submitEnquiry({
+    const ok = await submitEnquiry({
       customerName: enqName,
       phone: enqPhone,
       category: enqCategory,
@@ -74,8 +82,26 @@ export const SupportOwnerPage: React.FC = () => {
     }
   };
 
+  const handleOwnerAuth = async () => {
+    if (ownerUnlocking) return;
+    setOwnerPinError(null);
+    setOwnerUnlocking(true);
+    try {
+      const res = isAdminConfigured
+        ? await unlockOwnerMode(ownerPinInput)
+        : await claimAdminPasscode(ownerPinInput);
+      if (!res.ok) {
+        setOwnerPinError(res.error || 'Could not verify admin passcode.');
+      } else {
+        setOwnerPinInput('');
+      }
+    } finally {
+      setOwnerUnlocking(false);
+    }
+  };
+
   return (
-    <div className="vsr-grid-2" style={{ alignItems: 'start' }}>
+    <div className="vsr-grid-2 vsr-fade-up" style={{ alignItems: 'start' }}>
       {/* Left Column: Contact + Maps + Delivery Rider Option */}
       <div style={{ display: 'grid', gap: 18 }}>
         <div className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 12 }}>
@@ -149,7 +175,7 @@ export const SupportOwnerPage: React.FC = () => {
             </div>
           </div>
           <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-            Update live Kavali checkpoints, open turn-by-turn customer directions, and mark orders
+            Update live Kavali checkpoints, share live GPS, open turn-by-turn customer directions, and mark orders
             delivered to notify both customer and {VSR_CONSTANTS.OWNER_NAME}.
           </p>
           <button
@@ -255,9 +281,9 @@ export const SupportOwnerPage: React.FC = () => {
           </button>
         </form>
 
-        {/* Owner Dashboard */}
+        {/* Owner Dashboard Quick Access */}
         <div className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <ShieldCheck size={22} color="var(--accent-primary)" />
               <div>
@@ -265,15 +291,20 @@ export const SupportOwnerPage: React.FC = () => {
                   Owner Manager ({VSR_CONSTANTS.OWNER_NAME})
                 </h2>
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  Edit live prices, stock &amp; order tracking
+                  Edit live prices, stock, refunds &amp; analytics
                 </div>
               </div>
             </div>
-            {session.isOwnerModeUnlocked && (
-              <button type="button" onClick={lockOwnerMode} className="vsr-btn vsr-btn-secondary">
-                <Lock size={15} /> Lock
-              </button>
-            )}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Link to="/admin" className="vsr-btn vsr-btn-secondary" style={{ minHeight: 38, padding: '6px 12px', fontSize: '0.82rem' }}>
+                <LayoutDashboard size={15} /> Full Admin Console
+              </Link>
+              {session.isOwnerModeUnlocked && (
+                <button type="button" onClick={lockOwnerMode} className="vsr-btn vsr-btn-secondary" style={{ minHeight: 38 }}>
+                  <Lock size={15} /> Lock
+                </button>
+              )}
+            </div>
           </div>
 
           {!session.isOwnerModeUnlocked ? (
@@ -282,23 +313,22 @@ export const SupportOwnerPage: React.FC = () => {
                 <input
                   type="password"
                   className="vsr-input"
-                  placeholder="Owner PIN (1980)"
+                  aria-label="Owner passcode"
+                  placeholder={isAdminConfigured ? 'Enter Owner Passcode' : 'Create Owner Passcode (4+ chars)'}
                   value={ownerPinInput}
                   onChange={(e) => {
-                    setOwnerPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    setOwnerPinInput(e.target.value);
                     setOwnerPinError(null);
                   }}
                 />
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!unlockOwnerMode(ownerPinInput)) {
-                      setOwnerPinError('Invalid Owner PIN. Hint: Heritage year 1980.');
-                    }
-                  }}
+                  disabled={ownerUnlocking}
+                  onClick={() => void handleOwnerAuth()}
                   className="vsr-btn vsr-btn-primary"
                 >
-                  <LockOpen size={16} /> Unlock
+                  <LockOpen size={16} />
+                  {ownerUnlocking ? 'Checking...' : isAdminConfigured ? 'Unlock' : 'Claim & Unlock'}
                 </button>
               </div>
               {ownerPinError && (
@@ -362,7 +392,7 @@ export const SupportOwnerPage: React.FC = () => {
                         {nextStatus ? (
                           <button
                             type="button"
-                            onClick={() => advanceOrderStatus(order.orderNumber, nextStatus)}
+                            onClick={() => void advanceOrderStatus(order.orderNumber, nextStatus)}
                             className="vsr-btn vsr-btn-primary"
                             style={{ minHeight: 38, fontSize: '0.82rem' }}
                           >
@@ -408,7 +438,7 @@ export const SupportOwnerPage: React.FC = () => {
                       {enq.status !== 'Resolved' && (
                         <button
                           type="button"
-                          onClick={() => resolveEnquiry(enq.id)}
+                          onClick={() => void resolveEnquiry(enq.id)}
                           className="vsr-btn vsr-btn-secondary"
                           style={{ minHeight: 36 }}
                         >
@@ -429,7 +459,7 @@ export const SupportOwnerPage: React.FC = () => {
 
 const OwnerProductEditor: React.FC<{
   product: DairyProduct;
-  onSave: (id: string, half: number, full: number, stock: number, avail: boolean) => void;
+  onSave: (id: string, half: number, full: number, stock: number, avail: boolean) => Promise<void>;
 }> = ({ product, onSave }) => {
   const [fullPrice, setFullPrice] = useState(String(product.fullPriceInr));
   const [halfPrice, setHalfPrice] = useState(String(product.halfPriceInr));
@@ -491,11 +521,11 @@ const OwnerProductEditor: React.FC<{
       <button
         type="button"
         onClick={() =>
-          onSave(
+          void onSave(
             product.id,
             parseInt(halfPrice, 10) || product.halfPriceInr,
             parseInt(fullPrice, 10) || product.fullPriceInr,
-            parseInt(stock, 10) || product.stockQty,
+            parseInt(stock, 10) ?? product.stockQty,
             available,
           )
         }

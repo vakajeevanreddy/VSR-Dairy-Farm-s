@@ -2,25 +2,33 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  CalendarCheck,
   CheckCircle2,
+  Compass,
   Droplets,
   FlaskConical,
+  History,
   MapPin,
   Navigation,
   PackageCheck,
   Phone,
+  Quote,
   ShieldCheck,
+  Snowflake,
   Tractor,
   Truck,
 } from 'lucide-react';
 import {
+  KAVALI_TESTIMONIALS,
   KAVALI_ZONES,
   VSR_ASSETS,
   VSR_CONSTANTS,
+  findNearestKavaliZone,
   findZoneByPinOrArea,
 } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/ProductCard';
+import { ProductGridSkeleton } from '../components/SkeletonLoaders';
 import {
   KAVALI_MAPS_EMBED_URL,
   openMapsToKavaliHub,
@@ -28,44 +36,82 @@ import {
 } from '../utils/externalLinks';
 
 export const HomePage: React.FC = () => {
-  const { products } = useStore();
+  const { products, isBootstrapping, setCheckoutPinCode, setCheckoutLocality } = useStore();
   const [pinInput, setPinInput] = useState('524201');
+  const [locationMsg, setLocationMsg] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+
   const matchedZone = findZoneByPinOrArea(pinInput);
 
   const scrollToSection = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const handleUseMyLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationMsg('Browser location is unavailable on this device. Enter your 6-digit PIN code below.');
+      return;
+    }
+    setLocating(true);
+    setLocationMsg(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        const { zone, distanceFromHubKm } = findNearestKavaliZone(
+          pos.coords.latitude,
+          pos.coords.longitude,
+        );
+        if (zone) {
+          setPinInput(zone.pinCode);
+          setCheckoutPinCode(zone.pinCode);
+          setCheckoutLocality(zone.areaName);
+          setLocationMsg(
+            `GPS matched (${distanceFromHubKm} km from Sai Baba Temple Hub): ${zone.areaName} (${zone.pinCode}).`,
+          );
+        } else {
+          setLocationMsg(
+            `Your current GPS location is ${distanceFromHubKm} km from Kavali hub (outside our 28 km fresh-chilled radius). Message CH. Harish on WhatsApp for bulk inquiries.`,
+          );
+        }
+      },
+      () => {
+        setLocating(false);
+        setLocationMsg('Location permission denied. Enter your Kavali / nearby PIN code (524201–524401) manually.');
+      },
+      { enableHighAccuracy: false, timeout: 8000 },
+    );
+  };
+
   const journeySteps = [
     {
       step: '01',
-      title: 'Pasture Milking',
-      desc: 'Morning & evening buffalo milking from healthy grass-fed cattle.',
+      title: 'Twice-Daily Milking',
+      desc: 'Morning (5:30 AM) & evening (4:30 PM) buffalo milking at our Kavali family farm.',
       icon: Tractor,
     },
     {
       step: '02',
-      title: 'Purity Lab Check',
-      desc: 'Zero-adulteration lactometer & richness testing before chilling.',
+      title: 'Lactometer Richness Check',
+      desc: 'Every batch checked for natural solids and cream richness before chilling.',
       icon: FlaskConical,
     },
     {
       step: '03',
-      title: 'Hygienic Seal',
-      desc: 'Tamper-evident VSR Milk Products packs & jars chilled to 4°C.',
+      title: 'Rapid 4°C Chilling & Seal',
+      desc: 'Hygienic stainless chilling and tamper-evident VSR Milk Products packs & jars.',
       icon: PackageCheck,
     },
     {
       step: '04',
-      title: 'Kavali Doorstep',
-      desc: 'Direct morning & evening delivery from Sai Baba Temple hub.',
+      title: 'Kavali Doorstep Dispatch',
+      desc: 'Punctual morning & evening route delivery from Sai Baba Temple hub.',
       icon: Truck,
     },
   ];
 
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
-      {/* Announcement Strip */}
+    <div style={{ display: 'grid', gap: 22 }}>
+      {/* Announcement & Section Jump Strip */}
       <div
         className="vsr-glass-card"
         style={{
@@ -92,6 +138,14 @@ export const HomePage: React.FC = () => {
           </button>
           <button
             type="button"
+            onClick={() => scrollToSection('home-story')}
+            className="vsr-btn vsr-btn-secondary"
+            style={{ minHeight: 34, padding: '4px 12px', fontSize: '0.8rem' }}
+          >
+            Our 1980 Story
+          </button>
+          <button
+            type="button"
             onClick={() => scrollToSection('home-journey')}
             className="vsr-btn vsr-btn-secondary"
             style={{ minHeight: 34, padding: '4px 12px', fontSize: '0.8rem' }}
@@ -111,12 +165,12 @@ export const HomePage: React.FC = () => {
 
       {/* Hero Banner */}
       <section
-        className="vsr-glass-card vsr-glass-card-strong"
+        className="vsr-glass-card vsr-glass-card-strong vsr-fade-up"
         style={{ padding: 0, overflow: 'hidden', position: 'relative' }}
       >
         <div className="vsr-grid-2" style={{ gap: 0, alignItems: 'stretch' }}>
           <div style={{ padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span className="vsr-pill" style={{ color: 'var(--accent-primary)' }}>
                 <ShieldCheck size={14} /> Heritage Dairy {VSR_CONSTANTS.HERITAGE}
               </span>
@@ -125,12 +179,12 @@ export const HomePage: React.FC = () => {
               </span>
             </div>
 
-            <h1 style={{ margin: 0, fontSize: 'clamp(1.75rem, 3.6vw, 2.7rem)', fontWeight: 800, lineHeight: 1.12 }}>
+            <h1 style={{ margin: 0, fontSize: 'clamp(1.75rem, 3.6vw, 2.65rem)', fontWeight: 800, lineHeight: 1.12 }}>
               Pure Buffalo Milk, Paneer, Ghee &amp; Curd in{' '}
               <span style={{ color: 'var(--accent-primary)' }}>Kavali</span>
             </h1>
 
-            <p className="vsr-serif-italic" style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-muted)' }}>
+            <p className="vsr-serif-italic" style={{ margin: 0, fontSize: '1.08rem', color: 'var(--text-muted)' }}>
               “{VSR_CONSTANTS.TAGLINE}” — crafted daily under the supervision of{' '}
               <strong style={{ color: 'var(--text-primary)' }}>{VSR_CONSTANTS.OWNER_NAME}</strong>.
             </p>
@@ -139,19 +193,22 @@ export const HomePage: React.FC = () => {
               <Link to="/shop" className="vsr-btn vsr-btn-primary">
                 Shop Fresh Dairy <ArrowRight size={17} />
               </Link>
+              <Link to="/subscriptions" className="vsr-btn vsr-btn-secondary">
+                <CalendarCheck size={16} /> Daily Milk Plans
+              </Link>
               <Link to="/track" className="vsr-btn vsr-btn-secondary">
                 Track Order / Rider Mode
               </Link>
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 8, fontSize: '0.86rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 6, fontSize: '0.85rem' }}>
               <span>
                 <Droplets size={15} style={{ verticalAlign: 'middle', color: 'var(--accent-secondary)' }} />{' '}
-                <strong>Zero Preservatives</strong>
+                <strong>No Added Water or Preservatives</strong>
               </span>
               <span>
-                <CheckCircle2 size={15} style={{ verticalAlign: 'middle', color: 'var(--status-success)' }} />{' '}
-                <strong>500 ml / 1 L &amp; 500 g / 1 kg Packs</strong>
+                <Snowflake size={15} style={{ verticalAlign: 'middle', color: 'var(--status-success)' }} />{' '}
+                <strong>Chilled Rapidly to 4°C</strong>
               </span>
             </div>
           </div>
@@ -160,6 +217,8 @@ export const HomePage: React.FC = () => {
             <img
               src={VSR_ASSETS.hero}
               alt="VSR Dairy Farms buffalo pasture in Kavali"
+              fetchPriority="high"
+              decoding="async"
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
             />
             <div
@@ -196,7 +255,7 @@ export const HomePage: React.FC = () => {
           <div>
             <h2 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 800 }}>Fresh Farm Catalog</h2>
             <p className="vsr-serif-italic" style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
-              Tap 500 ml / 1 Litre or 500 g / 1 kg — prices adjust automatically
+              Choose 500 ml / 1 Litre or 500 g / 1 kg — Quick Add opens your basket drawer
             </p>
           </div>
           <Link to="/shop" className="vsr-btn vsr-btn-secondary">
@@ -204,20 +263,90 @@ export const HomePage: React.FC = () => {
           </Link>
         </div>
 
-        <div className="vsr-grid-products">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
+        {isBootstrapping ? (
+          <ProductGridSkeleton count={4} />
+        ) : (
+          <div className="vsr-grid-products">
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Heritage Story Since 1980 + Grounded Quality Standards */}
+      <section id="home-story" className="vsr-glass-card vsr-glass-card-strong">
+        <div className="vsr-grid-2" style={{ gap: 22, alignItems: 'center' }}>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <span className="vsr-pill" style={{ width: 'fit-content', color: 'var(--accent-primary)' }}>
+              <History size={14} /> Over Four Decades in Kavali ({VSR_CONSTANTS.HERITAGE})
+            </span>
+            <h2 style={{ margin: 0, fontSize: '1.58rem', fontWeight: 800 }}>
+              Our Heritage Story — Since 1980
+            </h2>
+            <p style={{ margin: 0, lineHeight: 1.65, color: 'var(--text-muted)' }}>
+              Founded in 1980 and carried forward personally by{' '}
+              <strong style={{ color: 'var(--text-primary)' }}>{VSR_CONSTANTS.OWNER_NAME}</strong>, VSR
+              Dairy Farms began as a neighborhood buffalo dairy serving households around Sai Baba
+              Temple in Kavali. Our promise has stayed simple for over forty years: deliver honest,
+              full-cream milk, hand-pressed malai paneer, thick set curd, and traditional slow-simmered
+              ghee without middlemen or storage delays.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <Link to="/subscriptions" className="vsr-btn vsr-btn-primary">
+                <CalendarCheck size={16} /> Start Daily Milk Subscription
+              </Link>
+              <Link to="/support" className="vsr-btn vsr-btn-secondary">
+                Meet Owner {VSR_CONSTANTS.OWNER_NAME}
+              </Link>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gap: 10 }}>
+            {[
+              {
+                title: 'Zero Adulteration & Zero Preservatives',
+                desc: 'We never dilute whole buffalo milk with water, skim powder, or synthetic preservatives.',
+              },
+              {
+                title: 'Fresh Twice-Daily Batches at 4°C',
+                desc: 'Milked morning and evening, strained hygienically through stainless mesh, and chilled immediately.',
+              },
+              {
+                title: 'Same-Day Direct Kavali Dispatch',
+                desc: 'Packaged cleanly at our Sai Baba Temple Hub so your milk reaches your kitchen hours after milking.',
+              },
+            ].map((q) => (
+              <div
+                key={q.title}
+                style={{
+                  padding: 14,
+                  borderRadius: 16,
+                  background: 'var(--chip-bg)',
+                  border: '1px solid var(--glass-border)',
+                  display: 'flex',
+                  gap: 10,
+                  alignItems: 'flex-start',
+                }}
+              >
+                <CheckCircle2 size={18} color="var(--status-success)" style={{ flexShrink: 0, marginTop: 2 }} />
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: '0.96rem' }}>{q.title}</div>
+                  <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: 2 }}>{q.desc}</div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* 4-Step Farm Journey */}
+      {/* 4-Step Visual Production Journey */}
       <section id="home-journey" className="vsr-glass-card vsr-glass-card-strong">
         <h2 style={{ margin: '0 0 6px', fontSize: '1.5rem', fontWeight: 800 }}>
-          From Our Farm to Your Home
+          Farm-to-Customer Production Journey
         </h2>
         <p className="vsr-serif-italic" style={{ margin: '0 0 16px', color: 'var(--text-muted)' }}>
-          Every drop chilled within minutes at {VSR_CONSTANTS.LANDMARK}
+          Transparent farm handling from pasture milking to {VSR_CONSTANTS.LANDMARK}
         </p>
         <div className="vsr-grid-4">
           {journeySteps.map((s) => {
@@ -250,17 +379,84 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Heritage Story + Delivery PIN Checker & Google Maps */}
-      <section id="home-delivery" className="vsr-grid-2">
-        {/* Kavali PIN Delivery Checker */}
-        <div className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 12 }}>
-          <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>
-            Kavali &amp; Nearby Delivery Checker
+      {/* Customer Testimonials */}
+      <section className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 14 }}>
+        <div>
+          <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800 }}>
+            Trusted by Kavali Families
           </h2>
+          <p className="vsr-serif-italic" style={{ margin: '4px 0 0', color: 'var(--text-muted)' }}>
+            Real morning households served across Kavali town and nearby corridors
+          </p>
+        </div>
+        <div className="vsr-grid-3">
+          {KAVALI_TESTIMONIALS.map((t) => (
+            <blockquote
+              key={t.id}
+              style={{
+                margin: 0,
+                padding: 16,
+                borderRadius: 18,
+                background: 'var(--chip-bg)',
+                border: '1px solid var(--glass-border)',
+                display: 'grid',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Quote size={18} color="var(--accent-primary)" />
+                <span style={{ fontSize: '0.76rem', color: 'var(--accent-secondary)', fontWeight: 700 }}>
+                  {t.sinceYear}
+                </span>
+              </div>
+              <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.5 }}>“{t.quote}”</p>
+              <footer style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                <strong style={{ color: 'var(--text-primary)' }}>{t.name}</strong> • {t.area}
+                <div style={{ color: 'var(--accent-primary)', fontWeight: 700, marginTop: 2 }}>
+                  {t.favoriteProduct}
+                </div>
+              </footer>
+            </blockquote>
+          ))}
+        </div>
+      </section>
+
+      {/* Location-Based Delivery Availability Checker + Google Maps */}
+      <section id="home-delivery" className="vsr-grid-2">
+        <div className="vsr-glass-card vsr-glass-card-strong" style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>
+              Location &amp; PIN Delivery Checker
+            </h2>
+            <button
+              type="button"
+              onClick={handleUseMyLocation}
+              disabled={locating}
+              className="vsr-btn vsr-btn-secondary"
+              style={{ minHeight: 38, padding: '6px 12px', fontSize: '0.82rem' }}
+            >
+              <Compass size={15} /> {locating ? 'Checking GPS...' : 'Use My Location'}
+            </button>
+          </div>
           <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
             We deliver across Kavali, Allur, Bogole, and Dagadarthi PIN codes:{' '}
             <strong>524201, 524202, 524203, 524142, 524301, 524302, 524401</strong>.
           </p>
+
+          {locationMsg && (
+            <div
+              role="status"
+              style={{
+                padding: 10,
+                borderRadius: 12,
+                background: 'var(--chip-bg)',
+                border: '1px solid var(--accent-secondary)',
+                fontSize: '0.84rem',
+              }}
+            >
+              {locationMsg}
+            </div>
+          )}
 
           <div>
             <label className="vsr-label" htmlFor="home-pin-input">
@@ -269,10 +465,19 @@ export const HomePage: React.FC = () => {
             <input
               id="home-pin-input"
               type="text"
+              inputMode="numeric"
               maxLength={6}
               className="vsr-input"
               value={pinInput}
-              onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              onChange={(e) => {
+                const v = e.target.value.replace(/\D/g, '').slice(0, 6);
+                setPinInput(v);
+                const z = findZoneByPinOrArea(v);
+                if (z) {
+                  setCheckoutPinCode(z.pinCode);
+                  setCheckoutLocality(z.areaName);
+                }
+              }}
               placeholder="e.g. 524201"
             />
           </div>
@@ -320,7 +525,11 @@ export const HomePage: React.FC = () => {
               <button
                 key={z.id}
                 type="button"
-                onClick={() => setPinInput(z.pinCode)}
+                onClick={() => {
+                  setPinInput(z.pinCode);
+                  setCheckoutPinCode(z.pinCode);
+                  setCheckoutLocality(z.areaName);
+                }}
                 className="vsr-btn vsr-btn-secondary"
                 style={{ minHeight: 34, padding: '4px 10px', fontSize: '0.78rem' }}
               >

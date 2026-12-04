@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { CheckCircle2, MessageCircle, MessageSquare } from 'lucide-react';
 import { VSR_CONSTANTS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
@@ -10,6 +10,16 @@ import {
 
 export const DeliveredAlertModal: React.FC = () => {
   const { deliveredAlertOrder, dismissDeliveredAlert } = useStore();
+
+  useEffect(() => {
+    if (!deliveredAlertOrder) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') dismissDeliveredAlert();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [deliveredAlertOrder, dismissDeliveredAlert]);
+
   if (!deliveredAlertOrder) return null;
 
   return (

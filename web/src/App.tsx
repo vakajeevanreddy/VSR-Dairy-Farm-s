@@ -1,18 +1,36 @@
-import React, { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { Navbar } from './components/Navbar';
+import { CartDrawer } from './components/CartDrawer';
 import { OtpLoginModal } from './components/OtpLoginModal';
 import { InvoiceModal } from './components/InvoiceModal';
 import { DeliveredAlertModal } from './components/DeliveredAlertModal';
 import { WhatsAppFab } from './components/WhatsAppFab';
+import { ProductGridSkeleton } from './components/SkeletonLoaders';
 import { HomePage } from './pages/HomePage';
-import { ShopPage } from './pages/ShopPage';
-import { ProductDetailPage } from './pages/ProductDetailPage';
-import { CartCheckoutPage } from './pages/CartCheckoutPage';
-import { TrackPage } from './pages/TrackPage';
-import { SupportOwnerPage } from './pages/SupportOwnerPage';
 import { VSR_CONSTANTS } from './data/catalog';
+
+const ShopPage = lazy(() => import('./pages/ShopPage').then((m) => ({ default: m.ShopPage })));
+const ProductDetailPage = lazy(() =>
+  import('./pages/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage })),
+);
+const CartCheckoutPage = lazy(() =>
+  import('./pages/CartCheckoutPage').then((m) => ({ default: m.CartCheckoutPage })),
+);
+const TrackPage = lazy(() => import('./pages/TrackPage').then((m) => ({ default: m.TrackPage })));
+const SubscriptionsPage = lazy(() =>
+  import('./pages/SubscriptionsPage').then((m) => ({ default: m.SubscriptionsPage })),
+);
+const CustomerDashboardPage = lazy(() =>
+  import('./pages/CustomerDashboardPage').then((m) => ({ default: m.CustomerDashboardPage })),
+);
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
+);
+const SupportOwnerPage = lazy(() =>
+  import('./pages/SupportOwnerPage').then((m) => ({ default: m.SupportOwnerPage })),
+);
 
 const ScrollToTop: React.FC = () => {
   const { pathname } = useLocation();
@@ -38,16 +56,21 @@ const AppShell: React.FC = () => {
       <Navbar />
 
       <main className="vsr-container" style={{ flex: 1 }}>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/shop" element={<ShopPage />} />
-          <Route path="/product/:slug" element={<ProductDetailPage />} />
-          <Route path="/cart" element={<CartCheckoutPage />} />
-          <Route path="/track" element={<TrackPage />} />
-          <Route path="/rider" element={<TrackPage initialRiderMode />} />
-          <Route path="/support" element={<SupportOwnerPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<ProductGridSkeleton count={4} />}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/shop" element={<ShopPage />} />
+            <Route path="/product/:slug" element={<ProductDetailPage />} />
+            <Route path="/subscriptions" element={<SubscriptionsPage />} />
+            <Route path="/cart" element={<CartCheckoutPage />} />
+            <Route path="/track" element={<TrackPage />} />
+            <Route path="/rider" element={<TrackPage initialRiderMode />} />
+            <Route path="/account" element={<CustomerDashboardPage />} />
+            <Route path="/admin" element={<AdminDashboardPage />} />
+            <Route path="/support" element={<SupportOwnerPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
 
         <footer
           className="vsr-glass-card no-print"
@@ -69,14 +92,25 @@ const AppShell: React.FC = () => {
               {VSR_CONSTANTS.TAGLINE} ({VSR_CONSTANTS.HERITAGE})
             </span>
           </div>
-          <div>
-            Owner: <strong>{VSR_CONSTANTS.OWNER_NAME}</strong> • {VSR_CONSTANTS.PHONE_DISPLAY} •{' '}
-            {VSR_CONSTANTS.LANDMARK}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+            <Link to="/subscriptions" style={{ color: 'var(--accent-secondary)', fontWeight: 700, textDecoration: 'none' }}>
+              Milk Plans
+            </Link>
+            <Link to="/account" style={{ color: 'var(--accent-secondary)', fontWeight: 700, textDecoration: 'none' }}>
+              Customer Account
+            </Link>
+            <Link to="/admin" style={{ color: 'var(--accent-primary)', fontWeight: 700, textDecoration: 'none' }}>
+              Owner Admin
+            </Link>
+            <span>
+              {VSR_CONSTANTS.OWNER_NAME} • {VSR_CONSTANTS.PHONE_DISPLAY}
+            </span>
           </div>
         </footer>
       </main>
 
       <WhatsAppFab />
+      <CartDrawer />
       <OtpLoginModal />
       <InvoiceModal />
       <DeliveredAlertModal />
