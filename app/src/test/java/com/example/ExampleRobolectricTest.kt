@@ -30,7 +30,10 @@ import com.example.data.VsrDatabase
 import com.example.util.InvoicePdfGenerator
 import com.example.util.VsrNotificationHelper
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performTextClearance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -239,45 +242,48 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun mobileOtpLogin_sendAutoFillVerifyAndSwitch_worksEndToEnd() {
+  fun mobileOtpLogin_enforcesFirebasePerNumberIsolation_noLocalOtpLeak() {
     composeTestRule.waitForIdle()
 
     // Open mobile OTP login modal from header Login pill
     composeTestRule.onNodeWithTag("header_account_button").assertIsDisplayed().performClick()
     composeTestRule.waitForIdle()
 
-    // Enter name & +91 mobile number (verifying +91 prefix normalization)
-    composeTestRule.onNodeWithTag("otp_name_input").performTextInput("Kiran")
+    // Shows Firebase Live SMS badge & Credential Manager Google Sign-In fallback
+    composeTestRule.onNodeWithTag("firebase_sms_info_badge", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("google_sign_in_button").performScrollTo().assertIsDisplayed()
+
+    // Enter invalid short phone -> shows validation error, never creates fake OTP banner
+    composeTestRule.onNodeWithTag("otp_name_input").performScrollTo().performTextInput("Kiran")
+    composeTestRule.onNodeWithTag("otp_phone_input").performTextInput("12345")
+    composeTestRule.onNodeWithTag("send_otp_button").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("otp_error_text").assertIsDisplayed()
+
+    // Enter +91 mobile number -> normalizes to 10 digits cleanly and never exposes local same-device OTP controls
+    composeTestRule.onNodeWithTag("otp_phone_input").performScrollTo().performTextClearance()
     composeTestRule.onNodeWithTag("otp_phone_input").performTextInput("+91 9876543210")
-    composeTestRule.onNodeWithTag("send_otp_button").performClick()
     composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("otp_phone_input").assertTextContains("9876543210", substring = true)
+    assertTrue(composeTestRule.onAllNodesWithTag("demo_otp_banner", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    assertTrue(composeTestRule.onAllNodesWithTag("auto_fill_otp_button", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    assertTrue(composeTestRule.onAllNodesWithTag("send_otp_sms_button", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    assertTrue(composeTestRule.onAllNodesWithTag("send_otp_whatsapp_button", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
 
-    // OTP banner appears along with SMS/WhatsApp dispatch buttons, auto-fill & verify cleanly
-    composeTestRule.onNodeWithTag("demo_otp_banner", useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithTag("send_otp_sms_button").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("send_otp_whatsapp_button").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("auto_fill_otp_button").performClick()
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("verify_otp_button").performClick()
-    composeTestRule.waitForIdle()
-
-    // Header reflects verified status; reopening shows Switch Mobile Number and cleanly resets
+    // Simulate switching verified customer session & signing out cleanly
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    runBlocking { SessionPreferences(context).saveVerifiedCustomer("9876543210", "Kiran") }
     composeTestRule.waitUntil(timeoutMillis = 5000L) {
       runCatching {
-        composeTestRule.onNodeWithTag("header_account_button")
-          .assertTextContains("Verified", substring = true)
+        composeTestRule.onNodeWithTag("switch_mobile_button").assertIsDisplayed()
         true
       }.getOrDefault(false)
     }
-    composeTestRule.onNodeWithTag("header_account_button").performClick()
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("switch_mobile_button").assertIsDisplayed().performClick()
+    composeTestRule.onNodeWithTag("switch_mobile_button").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5000L) {
-      runCatching {
-        composeTestRule.onNodeWithTag("otp_phone_input").assertIsDisplayed()
-        true
-      }.getOrDefault(false)
+      composeTestRule.onAllNodesWithTag("otp_phone_input").fetchSemanticsNodes().isNotEmpty()
     }
+    composeTestRule.onNodeWithTag("otp_phone_input").performScrollTo().assertIsDisplayed()
   }
 
   @Test
@@ -294,13 +300,10 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun notifications_postOtpAndDualDeliveredAlerts() {
+  fun notifications_postDualDeliveredAlertsOnly() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val shadowApp = Shadows.shadowOf(context.applicationContext as android.app.Application)
     shadowApp.grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
-
-    val otpPosted = VsrNotificationHelper.showOtpNotification(context, "9876543210", "654321")
-    assertTrue(otpPosted)
 
     val order = OrderEntity(
       orderNumber = "VSR-261202-9001",
@@ -332,7 +335,7 @@ class ExampleRobolectricTest {
       val extras = it.extras
       "${extras.getString(Notification.EXTRA_TITLE)} ${extras.getString(Notification.EXTRA_TEXT)}"
     }
-    assertTrue(texts.any { it.contains("654321") })
+    assertEquals(2, texts.size)
     assertTrue(texts.any { it.contains("Customer Receipt") && it.contains(VsrConstants.THANK_YOU_MESSAGE) })
     assertTrue(texts.any { it.contains("Owner Alert (${VsrConstants.OWNER_NAME})") && it.contains(VsrConstants.THANK_YOU_MESSAGE) })
   }
@@ -341,16 +344,9 @@ class ExampleRobolectricTest {
   fun riderConsoleAndDeliveredThankYou_workEndToEnd() {
     composeTestRule.waitForIdle()
 
-    // 1. Verify mobile via OTP
-    composeTestRule.onNodeWithTag("header_account_button").performClick()
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("otp_name_input").performTextInput("Lakshmi")
-    composeTestRule.onNodeWithTag("otp_phone_input").performTextInput("9876543210")
-    composeTestRule.onNodeWithTag("send_otp_button").performClick()
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("auto_fill_otp_button").performClick()
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("verify_otp_button").performClick()
+    // 1. Seed verified customer session directly (live Firebase SMS OTP requires network/SIM outside Robolectric)
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    runBlocking { SessionPreferences(context).saveVerifiedCustomer("9876543210", "Lakshmi") }
     composeTestRule.waitUntil(timeoutMillis = 5000L) {
       runCatching {
         composeTestRule.onNodeWithTag("header_account_button").assertTextContains("Verified", substring = true)

@@ -19,16 +19,6 @@ export function openSmsToPhone(rawPhone: string, message: string) {
   window.location.href = `sms:${target}?body=${encodeURIComponent(message)}`;
 }
 
-export function sendOtpViaSms(rawPhone: string, otpCode: string, ttlMinutes = 3) {
-  const body = `${VSR_CONSTANTS.BRAND_NAME}: Your 6-digit verification OTP is ${otpCode}. Valid for ${ttlMinutes} minutes.`;
-  openSmsToPhone(rawPhone, body);
-}
-
-export function sendOtpViaWhatsApp(rawPhone: string, otpCode: string) {
-  const body = `*${VSR_CONSTANTS.BRAND_NAME}* Verification OTP: *${otpCode}*\nUse this 6-digit code to verify your mobile login.`;
-  openWhatsAppToPhone(rawPhone, body);
-}
-
 export function openWhatsAppForOrder(order: Order) {
   const itemsText = order.items
     .map((it) => `• ${it.productName} (${it.variantLabel}) x${it.quantity} = ₹${it.lineTotalInr}`)
@@ -133,25 +123,6 @@ export function openMapsToAddress(addressQuery: string) {
 
 export const KAVALI_MAPS_EMBED_URL =
   'https://maps.google.com/maps?q=Sai+Baba+Temple,Kavali,Andhra+Pradesh+524201&t=&z=15&ie=UTF8&iwloc=&output=embed';
-
-export async function notifyBrowserOtp(phoneTenDigits: string, otpCode: string): Promise<boolean> {
-  if (typeof window === 'undefined' || !('Notification' in window)) return false;
-  try {
-    let permission = Notification.permission;
-    if (permission === 'default') {
-      permission = await Notification.requestPermission();
-    }
-    if (permission !== 'granted') return false;
-    new Notification(`${VSR_CONSTANTS.BRAND_NAME} • OTP: ${otpCode}`, {
-      body: `Use 6-digit OTP ${otpCode} to verify +91 ${phoneTenDigits}. Valid for 3 minutes.`,
-      icon: VSR_ASSETS.logo,
-      tag: 'vsr-otp',
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export async function notifyBrowserDelivered(order: Order): Promise<boolean> {
   if (typeof window === 'undefined' || !('Notification' in window)) return false;

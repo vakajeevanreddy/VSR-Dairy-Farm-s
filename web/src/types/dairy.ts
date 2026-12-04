@@ -238,6 +238,8 @@ export interface DeliveryAlertSummary {
 export interface ServerHealthStatus {
   supabaseConfigured: boolean;
   supabaseReachable: boolean;
+  firebaseAuthConfigured?: boolean;
+  firebaseProjectIdConfigured?: boolean;
   smsOtpConfigured: boolean;
   smsOtpProviders: string[];
   transactionalSmsConfigured: boolean;

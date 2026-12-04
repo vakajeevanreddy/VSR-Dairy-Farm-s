@@ -1,8 +1,7 @@
-import React, { useEffect } from 'react';
-import { AlertCircle, CheckCircle2, Lock, MessageSquare, Phone, ShieldCheck, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Lock, MessageSquare, Phone, ShieldCheck, X } from 'lucide-react';
 import { VSR_ASSETS, VSR_CONSTANTS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
-import { sendOtpViaSms, sendOtpViaWhatsApp } from '../utils/externalLinks';
 
 export const OtpLoginModal: React.FC = () => {
   const {
@@ -11,6 +10,7 @@ export const OtpLoginModal: React.FC = () => {
     session,
     needsSessionReauth,
     apiConnected,
+    firebaseOtpConfigured,
     smsOtpConfigured,
     whatsappConfigured,
     otpState,
@@ -24,6 +24,12 @@ export const OtpLoginModal: React.FC = () => {
     logoutCustomer,
   } = useStore();
 
+  const [revealDevOtp, setRevealDevOtp] = useState(false);
+
+  useEffect(() => {
+    setRevealDevOtp(false);
+  }, [otpState.otpTargetPhone, otpState.otpSent, showLoginModal]);
+
   useEffect(() => {
     if (!showLoginModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -36,8 +42,9 @@ export const OtpLoginModal: React.FC = () => {
   if (!showLoginModal) return null;
 
   const isFullyVerifiedSession = session.isVerified && !needsSessionReauth;
-  const isLiveOtpReady = apiConnected && (smsOtpConfigured || whatsappConfigured);
+  const isLiveOtpReady = firebaseOtpConfigured || (apiConnected && (smsOtpConfigured || whatsappConfigured));
   const isLiveDelivered = otpState.otpSent && !otpState.demoOtpCode;
+  const targetPhoneDisplay = otpState.otpTargetPhone || otpState.phoneInput;
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,6 +153,9 @@ export const OtpLoginModal: React.FC = () => {
           </div>
         ) : (
           <form onSubmit={handleFormSubmit} style={{ display: 'grid', gap: 12 }}>
+            {/* Invisible reCAPTCHA mount point required by Firebase Phone Auth */}
+            <div id="vsr-firebase-recaptcha" style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }} />
+
             {needsSessionReauth && (
               <div
                 style={{
@@ -170,21 +180,25 @@ export const OtpLoginModal: React.FC = () => {
             <div
               style={{
                 display: 'flex',
-                alignItems: 'center',
+                alignItems: 'flex-start',
                 gap: 6,
-                fontSize: '0.77rem',
-                color: isLiveOtpReady ? 'var(--status-success)' : 'var(--text-muted)',
+                fontSize: '0.78rem',
+                color: isLiveOtpReady ? 'var(--status-success)' : 'var(--accent-primary)',
                 fontWeight: 700,
               }}
             >
-              <ShieldCheck size={14} />
-              {isLiveOtpReady
-                ? smsOtpConfigured && whatsappConfigured
-                  ? 'Live SMS & WhatsApp OTP delivery active'
-                  : smsOtpConfigured
-                  ? 'Live SMS OTP delivery active'
-                  : 'Live WhatsApp OTP delivery active'
-                : 'SMS gateway not connected yet — enter email below for Email OTP or use the preview OTP shown on screen.'}
+              <ShieldCheck size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>
+                {firebaseOtpConfigured
+                  ? 'Firebase Live SMS OTP active — OTP goes strictly to the entered phone number.'
+                  : isLiveOtpReady
+                  ? smsOtpConfigured && whatsappConfigured
+                    ? 'Live SMS & WhatsApp OTP delivery active — sent only to the entered number.'
+                    : smsOtpConfigured
+                    ? 'Live SMS OTP delivery active — sent only to the entered number.'
+                    : 'Live WhatsApp OTP delivery active — sent only to the entered number.'
+                  : 'No live SMS gateway configured yet. Add Firebase Web config (VITE_FIREBASE_*) or an SMS provider key to send real mobile SMS OTPs.'}
+              </span>
             </div>
 
             <div>
@@ -218,9 +232,28 @@ export const OtpLoginModal: React.FC = () => {
             </div>
 
             <div>
-              <label className="vsr-label" htmlFor="otp-phone-input">
-                10-Digit Mobile Number (+91)
-              </label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <label className="vsr-label" htmlFor="otp-phone-input">
+                  10-Digit Mobile Number (+91)
+                </label>
+                {otpState.otpSent && (
+                  <button
+                    type="button"
+                    onClick={() => updateOtpPhone('')}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--accent-primary)',
+                      fontWeight: 700,
+                      fontSize: '0.76rem',
+                      cursor: 'pointer',
+                      padding: '2px 4px',
+                    }}
+                  >
+                    Change Number
+                  </button>
+                )}
+              </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span className="vsr-pill" style={{ minHeight: 46, borderRadius: 14 }}>
                   <Phone size={15} /> +91
@@ -254,82 +287,94 @@ export const OtpLoginModal: React.FC = () => {
                     gap: 10,
                   }}
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 10,
-                    }}
-                  >
-                    <div>
-                      <div
-                        style={{
-                          fontSize: '0.72rem',
-                          fontWeight: 800,
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.04em',
-                          color: isLiveDelivered ? 'var(--status-success)' : 'var(--accent-primary)',
-                        }}
-                      >
-                        {isLiveDelivered
-                          ? `LIVE • ${otpState.deliveryChannelLabel || 'Delivered'}`
-                          : `PREVIEW MODE • ${otpState.deliveryChannelLabel || 'On-Screen Fallback'}`}
-                      </div>
-                      <div style={{ fontWeight: 800, fontSize: '1.04rem', marginTop: 2 }}>
-                        {otpState.demoOtpCode
-                          ? `Verification OTP: ${otpState.demoOtpCode}`
-                          : '6-Digit OTP Sent to Your Mobile'}
-                      </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                        {otpState.secondsRemaining > 0
-                          ? `Expires in ${otpState.secondsRemaining}s`
-                          : 'OTP expired — tap Resend'}{' '}
-                        • {otpState.attemptsLeft} attempts left
-                      </div>
-                      {otpState.statusMessage && (
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                          {otpState.statusMessage}
-                        </div>
-                      )}
+                  <div>
+                    <div
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        color: isLiveDelivered ? 'var(--status-success)' : 'var(--accent-primary)',
+                      }}
+                    >
+                      {isLiveDelivered
+                        ? `LIVE • ${otpState.deliveryChannelLabel || 'Delivered'}`
+                        : 'DEVELOPER TEST MODE • NO REAL SMS SENT'}
                     </div>
-                    {otpState.demoOtpCode && (
-                      <button
-                        type="button"
-                        onClick={autoFillOtp}
-                        className="vsr-btn vsr-btn-secondary"
-                        style={{ minHeight: 38, padding: '6px 12px', fontSize: '0.82rem', flexShrink: 0 }}
-                      >
-                        Auto-Fill
-                      </button>
+                    <div style={{ fontWeight: 800, fontSize: '0.98rem', marginTop: 2 }}>
+                      {isLiveDelivered
+                        ? `OTP sent to +91 ${targetPhoneDisplay}`
+                        : `Target number: +91 ${targetPhoneDisplay} (SMS not connected)`}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                      {otpState.secondsRemaining > 0
+                        ? `Expires in ${otpState.secondsRemaining}s`
+                        : 'OTP expired — tap Resend'}{' '}
+                      • {otpState.attemptsLeft} attempts left
+                    </div>
+                    {otpState.statusMessage && (
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                        {otpState.statusMessage}
+                      </div>
                     )}
                   </div>
 
                   {otpState.demoOtpCode && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                      <button
-                        type="button"
-                        onClick={() => sendOtpViaSms(otpState.phoneInput, otpState.demoOtpCode)}
-                        className="vsr-btn vsr-btn-secondary"
-                        style={{ minHeight: 40, fontSize: '0.82rem' }}
-                      >
-                        <MessageSquare size={15} /> Send via SMS
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => sendOtpViaWhatsApp(otpState.phoneInput, otpState.demoOtpCode)}
-                        className="vsr-btn vsr-btn-whatsapp"
-                        style={{ minHeight: 40, fontSize: '0.82rem' }}
-                      >
-                        WhatsApp OTP
-                      </button>
+                    <div
+                      style={{
+                        padding: 10,
+                        borderRadius: 12,
+                        background: 'rgba(0, 0, 0, 0.18)',
+                        display: 'grid',
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                        No real SMS was sent because Firebase Phone Auth / SMS gateway is not configured on this deployment yet. To keep different numbers isolated, browser notifications are disabled.
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          onClick={() => setRevealDevOtp((v) => !v)}
+                          className="vsr-btn vsr-btn-secondary"
+                          style={{ minHeight: 34, padding: '4px 10px', fontSize: '0.78rem' }}
+                        >
+                          {revealDevOtp ? <EyeOff size={14} /> : <Eye size={14} />}
+                          {revealDevOtp ? 'Hide Developer Test OTP' : 'Show Developer Test OTP'}
+                        </button>
+                        {revealDevOtp && (
+                          <>
+                            <span
+                              style={{
+                                fontFamily: 'monospace',
+                                fontWeight: 800,
+                                fontSize: '0.96rem',
+                                letterSpacing: '0.1em',
+                                padding: '4px 10px',
+                                borderRadius: 8,
+                                background: 'var(--chip-bg)',
+                              }}
+                            >
+                              {otpState.demoOtpCode}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={autoFillOtp}
+                              className="vsr-btn vsr-btn-secondary"
+                              style={{ minHeight: 34, padding: '4px 10px', fontSize: '0.78rem' }}
+                            >
+                              Fill
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
 
                 <div>
                   <label className="vsr-label" htmlFor="otp-code-input">
-                    Enter 6-Digit OTP
+                    Enter 6-Digit OTP sent to +91 {targetPhoneDisplay}
                   </label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span className="vsr-pill" style={{ minHeight: 46, borderRadius: 14 }}>
@@ -389,7 +434,12 @@ export const OtpLoginModal: React.FC = () => {
                   className="vsr-btn vsr-btn-primary"
                   style={{ width: '100%' }}
                 >
-                  <MessageSquare size={17} /> {otpState.isSending ? 'Sending OTP...' : 'Send Mobile OTP'}
+                  <MessageSquare size={17} />{' '}
+                  {otpState.isSending
+                    ? 'Sending OTP...'
+                    : firebaseOtpConfigured
+                    ? 'Send SMS OTP via Firebase'
+                    : 'Send Mobile OTP'}
                 </button>
               )}
             </div>
@@ -410,4 +460,3 @@ export const OtpLoginModal: React.FC = () => {
     </div>
   );
 };
-

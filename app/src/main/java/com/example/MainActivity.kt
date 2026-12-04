@@ -315,17 +315,18 @@ fun VsrDairyAppRoot(
       )
     }
 
-    // Mobile OTP Login Modal
+    // Mobile OTP Login Modal (Firebase Phone Auth + Google Sign-In via Credential Manager)
     if (uiState.showLoginSheet) {
+      val hostActivity = context as? ComponentActivity
       MobileOtpBottomSheet(
         session = uiState.customerSession,
         otpState = uiState.otpState,
         onPhoneChange = { viewModel.updateOtpPhone(it) },
         onNameChange = { viewModel.updateOtpName(it) },
         onOtpCodeChange = { viewModel.updateOtpCodeInput(it) },
-        onAutoFillOtp = { viewModel.autoFillDemoOtp() },
-        onSendOtp = { viewModel.sendMobileOtp() },
+        onSendOtp = { viewModel.sendMobileOtp(hostActivity) },
         onVerifyOtp = { viewModel.verifyMobileOtp() },
+        onGoogleSignIn = { viewModel.signInWithGoogle(hostActivity) },
         onLogout = { viewModel.logoutCustomer() },
         onDismiss = { viewModel.closeLoginSheet() },
       )

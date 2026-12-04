@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.app.Activity
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -21,7 +22,11 @@ import com.example.data.VsrConstants
 import com.example.data.VsrDatabase
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.resolveIsDarkTheme
+import com.example.util.FirebaseAuthHelper
+import com.example.util.GoogleSignInOutcome
+import com.example.util.PhoneOtpSendCallbackEvent
 import com.example.util.VsrNotificationHelper
+import com.google.firebase.auth.PhoneAuthProvider
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,13 +55,18 @@ enum class HomeSectionTarget {
 
 data class OtpUiState(
   val phoneInput: String = "",
+  val targetPhone: String = "",
   val nameInput: String = "",
   val otpInput: String = "",
   val otpSent: Boolean = false,
-  val demoOtpCode: String = "",
+  val verificationId: String = "",
+  val isSending: Boolean = false,
+  val isVerifying: Boolean = false,
+  val isGoogleSigningIn: Boolean = false,
+  val resendCooldown: Int = 0,
   val secondsRemaining: Int = 0,
   val attemptsLeft: Int = 5,
-  val otpDeliveredViaNotification: Boolean = false,
+  val authMethod: String = "",
   val errorMessage: String? = null,
   val statusMessage: String? = null,
 )
@@ -148,6 +158,9 @@ class VsrDairyViewModel(
 
   private val localState = MutableStateFlow(LocalFormState())
   private var otpTimerJob: Job? = null
+  private var otpRequestSeq: Long = 0L
+  private var firebaseResendToken: PhoneAuthProvider.ForceResendingToken? = null
+  private var firebaseResendTokenPhone: String = ""
 
   init {
     viewModelScope.launch {
@@ -420,17 +433,25 @@ class VsrDairyViewModel(
       else -> digitsOnly.take(10)
     }
     val previousPhone = localState.value.otpState.phoneInput
-    if (normalized != previousPhone && localState.value.otpState.otpSent) {
+    if (normalized != previousPhone) {
+      // Strictly invalidate any in-flight Firebase OTP request & resend token when switching numbers
+      otpRequestSeq += 1L
       otpTimerJob?.cancel()
+      firebaseResendToken = null
+      firebaseResendTokenPhone = ""
     }
     localState.update { state ->
       val phoneChanged = normalized != state.otpState.phoneInput
       state.copy(
-        otpState = if (phoneChanged && state.otpState.otpSent) {
+        otpState = if (phoneChanged) {
           state.otpState.copy(
             phoneInput = normalized,
+            targetPhone = "",
             otpSent = false,
-            demoOtpCode = "",
+            verificationId = "",
+            isSending = false,
+            isVerifying = false,
+            resendCooldown = 0,
             otpInput = "",
             secondsRemaining = 0,
             attemptsLeft = 5,
@@ -460,63 +481,146 @@ class VsrDairyViewModel(
     }
   }
 
-  fun autoFillDemoOtp() {
-    localState.update { state ->
-      val code = state.otpState.demoOtpCode
-      if (state.otpState.otpSent && code.length == 6) {
-        state.copy(otpState = state.otpState.copy(otpInput = code, errorMessage = null))
-      } else {
-        state
-      }
-    }
-  }
-
-  fun sendMobileOtp() {
+  fun sendMobileOtp(activity: Activity?) {
     val current = localState.value.otpState
+    if (current.isSending) return
+    if (current.otpSent && current.resendCooldown > 0) {
+      localState.update {
+        it.copy(otpState = current.copy(errorMessage = "Please wait ${current.resendCooldown}s before requesting another OTP."))
+      }
+      return
+    }
     if (!PricingCalculator.isValidIndianMobile(current.phoneInput)) {
       localState.update {
         it.copy(otpState = current.copy(errorMessage = "Enter a valid 10-digit Indian mobile number (starts with 6–9)."))
       }
       return
     }
+    if (activity == null) {
+      localState.update {
+        it.copy(otpState = current.copy(errorMessage = "Unable to access active screen for Firebase Phone verification."))
+      }
+      return
+    }
+
     val normalizedPhone = PricingCalculator.normalizeIndianMobile(current.phoneInput)
-    val generated = PricingCalculator.generateSixDigitOtp()
-    val deliveredNotification = VsrNotificationHelper.showOtpNotification(
-      context = getApplication(),
-      phoneTenDigits = normalizedPhone,
-      otpCode = generated,
-    )
+    val requestSeq = ++otpRequestSeq
     otpTimerJob?.cancel()
     localState.update {
       it.copy(
         otpState = current.copy(
           phoneInput = normalizedPhone,
-          otpSent = true,
-          demoOtpCode = generated,
-          otpInput = "",
-          secondsRemaining = 120,
-          attemptsLeft = 5,
-          otpDeliveredViaNotification = deliveredNotification,
+          isSending = true,
           errorMessage = null,
-          statusMessage = if (deliveredNotification) {
-            "OTP notification sent to your phone for +91 $normalizedPhone. Check notifications, SMS, or Auto-Fill."
-          } else {
-            "6-digit OTP ready for +91 $normalizedPhone. Tap Send via SMS or Auto-Fill below."
-          },
+          statusMessage = "Contacting Firebase SMS service for +91 $normalizedPhone...",
         ),
-        snackbarMessage = if (deliveredNotification) {
-          "Verification OTP $generated sent to your phone notification."
-        } else {
-          "OTP generated for +91 $normalizedPhone. Use SMS, WhatsApp, or Auto-Fill."
-        },
       )
     }
+
+    FirebaseAuthHelper.sendPhoneOtp(
+      activity = activity,
+      phoneTenDigits = normalizedPhone,
+      resendToken = firebaseResendToken,
+      resendTokenPhone = firebaseResendTokenPhone,
+    ) { event ->
+      if (otpRequestSeq != requestSeq) return@sendPhoneOtp
+      when (event) {
+        is PhoneOtpSendCallbackEvent.CodeSent -> {
+          firebaseResendToken = event.resendToken
+          firebaseResendTokenPhone = event.phoneTenDigits
+          localState.update { state ->
+            state.copy(
+              otpState = state.otpState.copy(
+                phoneInput = event.phoneTenDigits,
+                targetPhone = event.phoneTenDigits,
+                otpSent = true,
+                verificationId = event.verificationId,
+                isSending = false,
+                resendCooldown = 30,
+                secondsRemaining = 120,
+                attemptsLeft = 5,
+                otpInput = "",
+                authMethod = "FIREBASE_PHONE",
+                errorMessage = null,
+                statusMessage = "Real-time SMS OTP sent strictly to +91 ${event.phoneTenDigits}. Check the inbox on that exact phone number.",
+              ),
+              snackbarMessage = "SMS OTP sent to +91 ${event.phoneTenDigits}.",
+            )
+          }
+          startOtpCountdown()
+        }
+
+        is PhoneOtpSendCallbackEvent.AutoVerified -> {
+          val enteredName = localState.value.otpState.nameInput.trim()
+          localState.update { state ->
+            state.copy(
+              otpState = state.otpState.copy(
+                isSending = false,
+                isVerifying = true,
+                targetPhone = event.phoneTenDigits,
+                statusMessage = "Verifying SIM number +91 ${event.phoneTenDigits}...",
+              ),
+            )
+          }
+          viewModelScope.launch {
+            val res = FirebaseAuthHelper.signInWithPhoneCredential(
+              context = getApplication(),
+              credential = event.credential,
+              expectedPhoneTenDigits = event.phoneTenDigits,
+              displayName = enteredName,
+            )
+            if (otpRequestSeq != requestSeq) return@launch
+            res.fold(
+              onSuccess = { (_, verifiedPhone) ->
+                completeVerifiedSession(verifiedPhone, enteredName, "FIREBASE_PHONE")
+              },
+              onFailure = { err ->
+                localState.update { state ->
+                  state.copy(
+                    otpState = state.otpState.copy(
+                      isSending = false,
+                      isVerifying = false,
+                      errorMessage = err.message ?: "Auto-verification failed. Enter the 6-digit SMS OTP manually.",
+                    ),
+                  )
+                }
+              },
+            )
+          }
+        }
+
+        is PhoneOtpSendCallbackEvent.Failed -> {
+          localState.update { state ->
+            state.copy(
+              otpState = state.otpState.copy(
+                isSending = false,
+                errorMessage = event.message,
+                statusMessage = null,
+              ),
+            )
+          }
+        }
+      }
+    }
+  }
+
+  private fun startOtpCountdown() {
+    otpTimerJob?.cancel()
     otpTimerJob = viewModelScope.launch {
-      while (localState.value.otpState.secondsRemaining > 0) {
+      while (
+        localState.value.otpState.secondsRemaining > 0 ||
+        localState.value.otpState.resendCooldown > 0
+      ) {
         delay(1000L)
         localState.update { state ->
           val nextSec = (state.otpState.secondsRemaining - 1).coerceAtLeast(0)
-          state.copy(otpState = state.otpState.copy(secondsRemaining = nextSec))
+          val nextCooldown = (state.otpState.resendCooldown - 1).coerceAtLeast(0)
+          state.copy(
+            otpState = state.otpState.copy(
+              secondsRemaining = nextSec,
+              resendCooldown = nextCooldown,
+            ),
+          )
         }
       }
     }
@@ -524,9 +628,10 @@ class VsrDairyViewModel(
 
   fun verifyMobileOtp() {
     val otpState = localState.value.otpState
-    if (!otpState.otpSent) {
+    if (otpState.isVerifying) return
+    if (!otpState.otpSent || otpState.verificationId.isBlank()) {
       localState.update {
-        it.copy(otpState = otpState.copy(errorMessage = "Tap Send Mobile OTP first."))
+        it.copy(otpState = otpState.copy(errorMessage = "Tap Send SMS OTP first."))
       }
       return
     }
@@ -549,41 +654,151 @@ class VsrDairyViewModel(
       }
       return
     }
-    if (entered != otpState.demoOtpCode) {
-      val remaining = otpState.attemptsLeft - 1
+    val normalizedPhone = PricingCalculator.normalizeIndianMobile(otpState.phoneInput)
+    if (otpState.targetPhone.isNotBlank() && otpState.targetPhone != normalizedPhone) {
       localState.update {
         it.copy(
           otpState = otpState.copy(
-            attemptsLeft = remaining,
-            errorMessage = "Incorrect OTP. $remaining attempts remaining.",
-          )
+            otpSent = false,
+            verificationId = "",
+            targetPhone = "",
+            otpInput = "",
+            errorMessage = "Mobile number changed. Request a fresh OTP for +91 $normalizedPhone.",
+          ),
         )
       }
       return
     }
 
-    val normalizedPhone = PricingCalculator.normalizeIndianMobile(otpState.phoneInput)
     val customerName = otpState.nameInput.trim()
-    otpTimerJob?.cancel()
+    val requestSeq = otpRequestSeq
+    localState.update {
+      it.copy(otpState = it.otpState.copy(isVerifying = true, errorMessage = null))
+    }
+
     viewModelScope.launch {
-      repository.saveVerifiedCustomer(normalizedPhone, customerName)
-      localState.update { state ->
-        state.copy(
-          showLoginSheet = false,
-          checkoutName = if (customerName.isNotBlank()) customerName else state.checkoutName,
-          otpState = OtpUiState(phoneInput = normalizedPhone, nameInput = customerName),
-          snackbarMessage = "Mobile +91 $normalizedPhone verified.",
-        )
+      val result = FirebaseAuthHelper.verifyPhoneOtpCode(
+        context = getApplication(),
+        verificationId = otpState.verificationId,
+        otpCode = entered,
+        expectedPhoneTenDigits = normalizedPhone,
+        displayName = customerName,
+      )
+      if (otpRequestSeq != requestSeq) return@launch
+      result.fold(
+        onSuccess = { (_, verifiedPhone) ->
+          completeVerifiedSession(verifiedPhone, customerName, "FIREBASE_PHONE")
+        },
+        onFailure = { err ->
+          val remaining = (localState.value.otpState.attemptsLeft - 1).coerceAtLeast(0)
+          localState.update { state ->
+            state.copy(
+              otpState = state.otpState.copy(
+                isVerifying = false,
+                attemptsLeft = remaining,
+                errorMessage = err.message ?: "Incorrect OTP. $remaining attempts remaining.",
+              ),
+            )
+          }
+        },
+      )
+    }
+  }
+
+  fun signInWithGoogle(activity: Activity?) {
+    val current = localState.value.otpState
+    if (current.isGoogleSigningIn || activity == null) return
+    val fallbackPhone = PricingCalculator.normalizeIndianMobile(current.phoneInput)
+    localState.update {
+      it.copy(otpState = current.copy(isGoogleSigningIn = true, errorMessage = null))
+    }
+    viewModelScope.launch {
+      when (val outcome = FirebaseAuthHelper.signInWithGoogle(activity)) {
+        is GoogleSignInOutcome.Success -> {
+          val chosenPhone = outcome.phoneTenDigits.ifBlank {
+            if (PricingCalculator.isValidIndianMobile(fallbackPhone)) fallbackPhone else ""
+          }
+          val chosenName = outcome.name.ifBlank { current.nameInput.trim() }
+          if (chosenPhone.isNotBlank()) {
+            completeVerifiedSession(chosenPhone, chosenName, "GOOGLE")
+          } else {
+            localState.update { state ->
+              state.copy(
+                checkoutName = chosenName.ifBlank { state.checkoutName },
+                otpState = state.otpState.copy(
+                  isGoogleSigningIn = false,
+                  nameInput = chosenName,
+                  authMethod = "GOOGLE",
+                  statusMessage = "Signed in with Google (${outcome.email}). Enter your 10-digit Kavali mobile number and verify SMS OTP for delivery updates.",
+                ),
+                snackbarMessage = "Google account signed in. Verify your mobile number for delivery.",
+              )
+            }
+          }
+        }
+
+        is GoogleSignInOutcome.Cancelled -> {
+          localState.update { state ->
+            state.copy(otpState = state.otpState.copy(isGoogleSigningIn = false))
+          }
+        }
+
+        is GoogleSignInOutcome.Error -> {
+          localState.update { state ->
+            state.copy(
+              otpState = state.otpState.copy(
+                isGoogleSigningIn = false,
+                errorMessage = outcome.message,
+              ),
+            )
+          }
+        }
       }
     }
   }
 
-  fun logoutCustomer() {
+  private suspend fun completeVerifiedSession(
+    verifiedPhone: String,
+    customerName: String,
+    method: String,
+  ) {
+    val previousPhone = uiState.value.customerSession.phone
+    val switchingAccount = previousPhone.isNotBlank() && previousPhone != verifiedPhone
     otpTimerJob?.cancel()
+    firebaseResendToken = null
+    firebaseResendTokenPhone = ""
+    repository.saveVerifiedCustomer(verifiedPhone, customerName)
+    localState.update { state ->
+      state.copy(
+        showLoginSheet = false,
+        checkoutName = when {
+          customerName.isNotBlank() -> customerName
+          switchingAccount -> ""
+          else -> state.checkoutName
+        },
+        checkoutHouseNo = if (switchingAccount) "" else state.checkoutHouseNo,
+        otpState = OtpUiState(
+          phoneInput = verifiedPhone,
+          nameInput = customerName,
+          authMethod = method,
+        ),
+        snackbarMessage = "Mobile +91 $verifiedPhone verified via Firebase.",
+      )
+    }
+  }
+
+  fun logoutCustomer() {
+    otpRequestSeq += 1L
+    otpTimerJob?.cancel()
+    firebaseResendToken = null
+    firebaseResendTokenPhone = ""
     viewModelScope.launch {
+      FirebaseAuthHelper.signOut(getApplication())
       repository.logoutCustomer()
       localState.update {
         it.copy(
+          checkoutName = "",
+          checkoutHouseNo = "",
           otpState = OtpUiState(),
           snackbarMessage = "Logged out. Enter a mobile number to sign in.",
         )

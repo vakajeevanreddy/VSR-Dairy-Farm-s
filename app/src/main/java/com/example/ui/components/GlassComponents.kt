@@ -1,9 +1,5 @@
 package com.example.ui.components
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -64,8 +60,10 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +73,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -112,8 +111,6 @@ import com.example.ui.theme.PriceBoldStyle
 import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.VsrGoldAccent
 import com.example.ui.theme.WhatsAppGreen
-import com.example.util.ExternalIntents
-import com.example.util.VsrNotificationHelper
 
 @DrawableRes
 fun productDrawableForKey(imageKey: String): Int =
@@ -732,36 +729,16 @@ fun MobileOtpBottomSheet(
   onPhoneChange: (String) -> Unit,
   onNameChange: (String) -> Unit,
   onOtpCodeChange: (String) -> Unit,
-  onAutoFillOtp: () -> Unit,
   onSendOtp: () -> Unit,
   onVerifyOtp: () -> Unit,
+  onGoogleSignIn: () -> Unit,
   onLogout: () -> Unit,
   onDismiss: () -> Unit,
 ) {
-  val context = LocalContext.current
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val scrollState = rememberScrollState()
-  val permissionLauncher = rememberLauncherForActivityResult(
-    contract = ActivityResultContracts.RequestPermission(),
-  ) { granted ->
-    if (granted && otpState.otpSent && otpState.demoOtpCode.length == 6) {
-      VsrNotificationHelper.showOtpNotification(
-        context = context,
-        phoneTenDigits = PricingCalculator.normalizeIndianMobile(otpState.phoneInput),
-        otpCode = otpState.demoOtpCode,
-      )
-    }
-  }
-  val triggerSendOtp = {
-    onSendOtp()
-    if (
-      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-      PricingCalculator.isValidIndianMobile(otpState.phoneInput) &&
-      !VsrNotificationHelper.hasNotificationPermission(context)
-    ) {
-      permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-  }
+  val targetPhoneDisplay = otpState.targetPhone.ifBlank { otpState.phoneInput }
+
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = sheetState,
@@ -863,6 +840,24 @@ fun MobileOtpBottomSheet(
               }
             }
           } else {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              modifier = Modifier.testTag("firebase_sms_info_badge"),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.VerifiedUser,
+                contentDescription = null,
+                tint = LocalVsrGlass.current.successColor,
+                modifier = Modifier.size(16.dp),
+              )
+              Text(
+                text = "Firebase Live SMS • OTP is sent strictly to the entered phone number.",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = LocalVsrGlass.current.successColor,
+              )
+            }
+
             OutlinedTextField(
               value = otpState.nameInput,
               onValueChange = onNameChange,
@@ -878,13 +873,25 @@ fun MobileOtpBottomSheet(
               placeholder = { Text("e.g. 9876543210") },
               prefix = { Text("+91 ", fontWeight = FontWeight.Bold) },
               leadingIcon = { Icon(Icons.Filled.PhoneAndroid, contentDescription = null) },
+              trailingIcon = if (otpState.otpSent) {
+                {
+                  TextButton(
+                    onClick = { onPhoneChange("") },
+                    modifier = Modifier.testTag("change_phone_button"),
+                  ) {
+                    Text("Change", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                  }
+                }
+              } else {
+                null
+              },
               colors = vsrTextFieldColors(),
               keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Phone,
                 imeAction = androidx.compose.ui.text.input.ImeAction.Send,
               ),
               keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                onSend = { triggerSendOtp() },
+                onSend = { onSendOtp() },
               ),
               singleLine = true,
               modifier = Modifier.fillMaxWidth().testTag("otp_phone_input"),
@@ -893,70 +900,39 @@ fun MobileOtpBottomSheet(
             if (otpState.otpSent) {
               Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                border = BorderStroke(1.2.dp, VsrGoldAccent.copy(alpha = 0.7f)),
-                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                border = BorderStroke(1.2.dp, LocalVsrGlass.current.successColor.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth().testTag("firebase_otp_sent_card"),
               ) {
                 Column(
                   modifier = Modifier.fillMaxWidth().padding(12.dp),
-                  verticalArrangement = Arrangement.spacedBy(8.dp),
+                  verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                  Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                  ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                      Text(
-                        text = "Verification OTP: ${otpState.demoOtpCode}",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.testTag("demo_otp_banner"),
-                      )
-                      Text(
-                        text = "Expires in ${otpState.secondsRemaining}s • ${otpState.attemptsLeft} attempts left",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                      )
-                      if (otpState.statusMessage != null) {
-                        Text(
-                          text = otpState.statusMessage,
-                          style = MaterialTheme.typography.labelSmall,
-                          color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        )
-                      }
-                    }
-                    FilledTonalButton(
-                      onClick = onAutoFillOtp,
-                      contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                      modifier = Modifier.minimumInteractiveComponentSize().testTag("auto_fill_otp_button"),
-                    ) {
-                      Text("Auto-Fill", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-                    }
-                  }
-
-                  Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                  ) {
-                    OutlinedButton(
-                      onClick = {
-                        ExternalIntents.sendOtpViaSms(context, otpState.phoneInput, otpState.demoOtpCode)
-                      },
-                      contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                      modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("send_otp_sms_button"),
-                    ) {
-                      Text("Send via SMS", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-                    }
-                    OutlinedButton(
-                      onClick = {
-                        ExternalIntents.sendOtpViaWhatsApp(context, otpState.phoneInput, otpState.demoOtpCode)
-                      },
-                      contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                      modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("send_otp_whatsapp_button"),
-                    ) {
-                      Text("WhatsApp OTP", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-                    }
+                  Text(
+                    text = "LIVE SMS • FIREBASE AUTH",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = LocalVsrGlass.current.successColor,
+                  )
+                  Text(
+                    text = "SMS OTP sent to +91 $targetPhoneDisplay",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                  )
+                  Text(
+                    text = if (otpState.secondsRemaining > 0) {
+                      "Expires in ${otpState.secondsRemaining}s • ${otpState.attemptsLeft} attempts left"
+                    } else {
+                      "OTP expired — tap Resend OTP"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                  )
+                  if (otpState.statusMessage != null) {
+                    Text(
+                      text = otpState.statusMessage,
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
                   }
                 }
               }
@@ -964,8 +940,8 @@ fun MobileOtpBottomSheet(
               OutlinedTextField(
                 value = otpState.otpInput,
                 onValueChange = onOtpCodeChange,
-                label = { Text("Enter 6-Digit OTP") },
-                placeholder = { Text("6 digits") },
+                label = { Text("Enter 6-Digit SMS OTP") },
+                placeholder = { Text("6 digits sent to +91 $targetPhoneDisplay") },
                 leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
                 colors = vsrTextFieldColors(),
                 keyboardOptions = KeyboardOptions(
@@ -977,6 +953,12 @@ fun MobileOtpBottomSheet(
                 ),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("otp_code_input"),
+              )
+            } else if (otpState.statusMessage != null) {
+              Text(
+                text = otpState.statusMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
 
@@ -995,26 +977,89 @@ fun MobileOtpBottomSheet(
             ) {
               if (otpState.otpSent) {
                 FilledTonalButton(
-                  onClick = triggerSendOtp,
+                  onClick = onSendOtp,
+                  enabled = !otpState.isSending && otpState.resendCooldown <= 0,
                   modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("resend_otp_button"),
                 ) {
-                  Text("Resend OTP")
+                  Text(
+                    when {
+                      otpState.isSending -> "Sending..."
+                      otpState.resendCooldown > 0 -> "Resend (${otpState.resendCooldown}s)"
+                      else -> "Resend OTP"
+                    },
+                  )
                 }
                 Button(
                   onClick = onVerifyOtp,
+                  enabled = !otpState.isVerifying && otpState.secondsRemaining > 0,
                   modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("verify_otp_button"),
                 ) {
-                  Text("Verify & Login")
+                  if (otpState.isVerifying) {
+                    CircularProgressIndicator(
+                      modifier = Modifier.size(18.dp),
+                      color = MaterialTheme.colorScheme.onPrimary,
+                      strokeWidth = 2.dp,
+                    )
+                  } else {
+                    Text("Verify & Login")
+                  }
                 }
               } else {
                 Button(
-                  onClick = triggerSendOtp,
+                  onClick = onSendOtp,
+                  enabled = !otpState.isSending,
                   modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("send_otp_button"),
                 ) {
-                  Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(18.dp))
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text("Send Mobile OTP")
+                  if (otpState.isSending) {
+                    CircularProgressIndicator(
+                      modifier = Modifier.size(18.dp),
+                      color = MaterialTheme.colorScheme.onPrimary,
+                      strokeWidth = 2.dp,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Sending SMS OTP...")
+                  } else {
+                    Icon(Icons.Filled.PhoneAndroid, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Send SMS OTP")
+                  }
                 }
+              }
+            }
+
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              HorizontalDivider(modifier = Modifier.weight(1f))
+              Text(
+                text = "or",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              HorizontalDivider(modifier = Modifier.weight(1f))
+            }
+
+            OutlinedButton(
+              onClick = onGoogleSignIn,
+              enabled = !otpState.isGoogleSigningIn && !otpState.isSending && !otpState.isVerifying,
+              modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .testTag("google_sign_in_button"),
+            ) {
+              if (otpState.isGoogleSigningIn) {
+                CircularProgressIndicator(
+                  modifier = Modifier.size(18.dp),
+                  strokeWidth = 2.dp,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Signing in with Google...")
+              } else {
+                Icon(Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Sign in with Google")
               }
             }
           }

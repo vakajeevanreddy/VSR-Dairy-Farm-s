@@ -33,18 +33,6 @@ object ExternalIntents {
     return launchIntent(context, intent)
   }
 
-  fun sendOtpViaSms(context: Context, rawPhone: String, otpCode: String): Boolean {
-    val body =
-      "${VsrConstants.BRAND_NAME}: Your 6-digit verification OTP is $otpCode. Valid for 2 minutes."
-    return openSmsToPhone(context, rawPhone, body)
-  }
-
-  fun sendOtpViaWhatsApp(context: Context, rawPhone: String, otpCode: String): Boolean {
-    val body =
-      "*${VsrConstants.BRAND_NAME}* Verification OTP: *$otpCode*\nUse this 6-digit code to verify your mobile login."
-    return openWhatsAppToPhone(context, rawPhone, body)
-  }
-
   fun openWhatsAppForOrder(context: Context, order: OrderEntity): Boolean {
     val itemsText = order.parsedItems().joinToString("\n") {
       "• ${it.productName} (${it.variantLabel}) x${it.quantity} = ₹${it.lineTotalInr}"

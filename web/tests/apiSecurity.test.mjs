@@ -118,6 +118,9 @@ function matchesFilter(row, key, expr) {
     const items = expr.slice(4, -1).split(',');
     return items.includes(String(row[key]));
   }
+  if (expr === 'is.null') {
+    return row[key] === null || row[key] === undefined;
+  }
   return true;
 }
 
@@ -1195,4 +1198,215 @@ test('2Factor.in SMS OTP and Razorpay live order verification + HTTP POST webhoo
   delete process.env.RAZORPAY_KEY_SECRET;
   delete process.env.RAZORPAY_WEBHOOK_SECRET;
 });
+
+function buildSelfSignedTestCertPem(publicKey, privateKey) {
+  // Minimal valid ASN.1 DER X.509 v1 certificate signed with SHA256withRSA (zero external binaries)
+  const derLen = (len) => {
+    if (len < 0x80) return Buffer.from([len]);
+    const bytes = [];
+    let n = len;
+    while (n > 0) {
+      bytes.unshift(n & 0xff);
+      n >>= 8;
+    }
+    return Buffer.from([0x80 | bytes.length, ...bytes]);
+  };
+  const wrap = (tag, buf) => Buffer.concat([Buffer.from([tag]), derLen(buf.length), buf]);
+  const seq = (...parts) => wrap(0x30, Buffer.concat(parts));
+  const set = (...parts) => wrap(0x31, Buffer.concat(parts));
+  const int = (bytes) => wrap(0x02, Buffer.from(bytes));
+  const oid = (bytes) => wrap(0x06, Buffer.from(bytes));
+  const utf8 = (str) => wrap(0x0c, Buffer.from(str, 'utf8'));
+  const utcTime = (str) => wrap(0x17, Buffer.from(str, 'ascii'));
+  const bitStr = (buf) => wrap(0x03, Buffer.concat([Buffer.from([0x00]), buf]));
+
+  const sha256WithRsaAlg = seq(
+    oid([0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b]),
+    Buffer.from([0x05, 0x00]),
+  );
+  const cn = seq(set(seq(oid([0x55, 0x04, 0x03]), utf8('securetoken.system.gserviceaccount.com'))));
+  const validity = seq(utcTime('240101000000Z'), utcTime('351231235959Z'));
+  const spkiDer = publicKey.export({ type: 'spki', format: 'der' });
+
+  const tbs = seq(int([0x01]), sha256WithRsaAlg, cn, validity, cn, spkiDer);
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(tbs);
+  signer.end();
+  const sig = signer.sign(privateKey);
+
+  const certDer = seq(tbs, sha256WithRsaAlg, bitStr(sig));
+  const b64 = certDer.toString('base64').match(/.{1,64}/g).join('\n');
+  return `-----BEGIN CERTIFICATE-----\n${b64}\n-----END CERTIFICATE-----\n`;
+}
+
+function signTestRs256Jwt(privateKey, kid, payload) {
+  const headerB64 = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid })).toString('base64url');
+  const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(`${headerB64}.${payloadB64}`);
+  signer.end();
+  const sigB64 = signer.sign(privateKey).toString('base64url');
+  return `${headerB64}.${payloadB64}.${sigB64}`;
+}
+
+test('Firebase Phone Auth RS256 ID token login verifies signature, audience, provider, recency, phone match, and blocks replay', async () => {
+  const firebaseAuthLib = require(path.join(outDir, '_lib/firebaseAuth.js'));
+  firebaseAuthLib.clearFirebaseCertCacheForTests();
+  process.env.FIREBASE_PROJECT_ID = 'gen-lang-client-0673604503';
+
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const { privateKey: wrongPrivateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const certPem = buildSelfSignedTestCertPem(publicKey, privateKey);
+  const kid = 'test-firebase-kid-1';
+
+  externalFetchHandler = async (urlStr) => {
+    if (urlStr.startsWith('https://www.googleapis.com/robot/v1/metadata/x509/securetoken')) {
+      return new Response(JSON.stringify({ [kid]: certPem }), {
+        status: 200,
+        headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' },
+      });
+    }
+    return new Response(JSON.stringify({ error: 'unexpected_url' }), { status: 500 });
+  };
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const basePayload = {
+    aud: 'gen-lang-client-0673604503',
+    iss: 'https://securetoken.google.com/gen-lang-client-0673604503',
+    sub: 'fb_uid_kiran_001',
+    iat: nowSec - 10,
+    exp: nowSec + 3600,
+    auth_time: nowSec - 15,
+    phone_number: '+919876543210',
+    firebase: { sign_in_provider: 'phone' },
+  };
+
+  // GET /api/auth reports firebaseAuthConfigured = true
+  const statusRes = await invokeHandler(authHandler, { method: 'GET' });
+  assert.equal(statusRes.status, 200);
+  assert.equal(statusRes.json.firebaseAuthConfigured, true);
+
+  // Forged signature rejected (401)
+  const forgedJwt = signTestRs256Jwt(wrongPrivateKey, kid, basePayload);
+  const forgedRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_firebase_login', idToken: forgedJwt, phone: '9876543210' },
+  });
+  assert.equal(forgedRes.status, 401);
+
+  // Wrong aud / project ID rejected (401)
+  const wrongAudJwt = signTestRs256Jwt(privateKey, kid, { ...basePayload, aud: 'other-project', iss: 'https://securetoken.google.com/other-project' });
+  const wrongAudRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_firebase_login', idToken: wrongAudJwt, phone: '9876543210' },
+  });
+  assert.equal(wrongAudRes.status, 401);
+
+  // Non-phone provider (anonymous) rejected (403)
+  const anonJwt = signTestRs256Jwt(privateKey, kid, { ...basePayload, firebase: { sign_in_provider: 'anonymous' } });
+  const anonRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_firebase_login', idToken: anonJwt, phone: '9876543210' },
+  });
+  assert.equal(anonRes.status, 403);
+
+  // Stale auth_time (>10 min old) rejected (401)
+  const staleJwt = signTestRs256Jwt(privateKey, kid, { ...basePayload, auth_time: nowSec - 900 });
+  const staleRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_firebase_login', idToken: staleJwt, phone: '9876543210' },
+  });
+  assert.equal(staleRes.status, 401);
+
+  // Cross-number spoof (body.phone !== token phone_number) rejected (403)
+  const mismatchJwt = signTestRs256Jwt(privateKey, kid, { ...basePayload, iat: nowSec - 8 });
+  const mismatchRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_firebase_login', idToken: mismatchJwt, phone: '9123456789' },
+  });
+  assert.equal(mismatchRes.status, 403);
+
+  // Valid token mints VSR customer session token strictly for verified phone
+  const validJwt = signTestRs256Jwt(privateKey, kid, { ...basePayload, iat: nowSec - 5 });
+  const okRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_firebase_login', idToken: validJwt, phone: '9876543210', name: 'Kiran' },
+  });
+  assert.equal(okRes.status, 200);
+  assert.equal(okRes.json.ok, true);
+  assert.equal(okRes.json.phone, '9876543210');
+  assert.equal(okRes.json.authProvider, 'firebase_phone');
+  assert.ok(okRes.json.token);
+
+  // Exact same Firebase ID token cannot be replayed (401)
+  const replayRes = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_firebase_login', idToken: validJwt, phone: '9876543210' },
+  });
+  assert.equal(replayRes.status, 401);
+
+  delete process.env.FIREBASE_PROJECT_ID;
+  firebaseAuthLib.clearFirebaseCertCacheForTests();
+});
+
+test('OTP challenges strictly bind to one phone number, supersede older OTPs on resend, and respect ALLOW_PREVIEW_OTP=false', async () => {
+  // Send first OTP to Phone A
+  const first = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_send_otp', phone: '9876543210' },
+  });
+  assert.equal(first.status, 200);
+
+  // Cross-phone verification using Phone A's challengeToken for Phone B is rejected (401)
+  const crossPhone = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: {
+      action: 'customer_verify_otp',
+      phone: '9123456789',
+      otpCode: first.json.previewOtp,
+      challengeToken: first.json.challengeToken,
+    },
+  });
+  assert.equal(crossPhone.status, 401);
+
+  // Resending OTP for Phone A supersedes the earlier OTP challenge
+  const second = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_send_otp', phone: '9876543210' },
+  });
+  assert.equal(second.status, 200);
+
+  const staleFirstVerify = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: {
+      action: 'customer_verify_otp',
+      phone: '9876543210',
+      otpCode: first.json.previewOtp,
+      challengeToken: first.json.challengeToken,
+    },
+  });
+  assert.equal(staleFirstVerify.status, 401);
+
+  const latestVerify = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: {
+      action: 'customer_verify_otp',
+      phone: '9876543210',
+      otpCode: second.json.previewOtp,
+      challengeToken: second.json.challengeToken,
+    },
+  });
+  assert.equal(latestVerify.status, 200);
+
+  // ALLOW_PREVIEW_OTP=false blocks preview OTP response when no live gateway is configured
+  process.env.ALLOW_PREVIEW_OTP = 'false';
+  const blockedPreview = await invokeHandler(authHandler, {
+    method: 'POST',
+    body: { action: 'customer_send_otp', phone: '9123456789' },
+  });
+  assert.equal(blockedPreview.status, 503);
+  assert.equal(blockedPreview.json.previewOtp, undefined);
+  delete process.env.ALLOW_PREVIEW_OTP;
+});
+
 

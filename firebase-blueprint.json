@@ -1,0 +1,25 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated VSR Dairy Farms customer profile synced from Firebase Phone Auth or Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this profile document." },
+        "phone": { "type": "string", "description": "Optional verified 10-digit Indian mobile number (empty string when signed in via Google without phone)." },
+        "name": { "type": "string", "description": "Customer display name (max 100 chars)." },
+        "email": { "type": "string", "description": "Optional customer email address (max 140 chars)." },
+        "authMethod": { "type": "string", "enum": ["FIREBASE_PHONE", "GOOGLE"], "description": "Authentication method used." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Immutable server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp." }
+      },
+      "required": ["userId", "phone", "name", "email", "authMethod", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user private customer profile keyed strictly by Firebase Auth UID."
+    }
+  }
+}

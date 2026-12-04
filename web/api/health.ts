@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isFirebaseServerConfigured } from './_lib/firebaseAuth';
 import { applyApiHeaders, sendJson } from './_lib/security';
 import { getConfiguredOtpSmsProviders, getConfiguredTransactionalSmsProviders } from './_lib/sms';
 import { getSupabaseConfig, sbRequest } from './_lib/supabase';
@@ -20,12 +21,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const razorpayConfigured = Boolean(
     (process.env.RAZORPAY_KEY_ID || '').trim() && (process.env.RAZORPAY_KEY_SECRET || '').trim(),
   );
+  const firebaseAuthConfigured = isFirebaseServerConfigured();
 
   sendJson(res, 200, {
     ok: true,
     service: 'vsr-dairy-farms-api',
     supabaseConfigured: db.configured,
     supabaseReachable: dbReachable,
+    firebaseAuthConfigured,
+    firebaseProjectIdConfigured: Boolean((process.env.FIREBASE_PROJECT_ID || '').trim()),
     smsOtpConfigured: smsProviders.length > 0,
     smsOtpProviders: smsProviders,
     transactionalSmsConfigured: transactionalSmsProviders.length > 0,

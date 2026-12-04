@@ -81,6 +81,8 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
     updateRiderProfile,
     updateRiderCheckpoint,
     advanceOrderStatus,
+    razorpayConfigured,
+    payOrderWithRazorpay,
     submitUpiUtr,
     markPaymentFailed,
     switchOrderToCod,
@@ -104,6 +106,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
   const [isEditingUtr, setIsEditingUtr] = useState(false);
   const [utrError, setUtrError] = useState<string | null>(null);
   const [isVerifyingUtr, setIsVerifyingUtr] = useState(false);
+  const [isPayingRazorpay, setIsPayingRazorpay] = useState(false);
   const [isSwitchingCod, setIsSwitchingCod] = useState(false);
 
   const [showCancelPanel, setShowCancelPanel] = useState(false);
@@ -674,12 +677,34 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
               )}
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {razorpayConfigured && (
+                  <button
+                    type="button"
+                    disabled={isPayingRazorpay}
+                    onClick={async () => {
+                      setIsPayingRazorpay(true);
+                      setUtrError(null);
+                      try {
+                        const res = await payOrderWithRazorpay(order);
+                        if (!res.ok && res.error) setUtrError(res.error);
+                      } finally {
+                        setIsPayingRazorpay(false);
+                      }
+                    }}
+                    className="vsr-btn vsr-btn-primary"
+                  >
+                    <ShieldCheck size={16} />{' '}
+                    {isPayingRazorpay
+                      ? 'Opening Razorpay...'
+                      : `Pay Online ₹${order.totalInr} (Razorpay — UPI / Cards)`}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => openUpiPayment(order.totalInr, order.orderNumber)}
-                  className="vsr-btn vsr-btn-primary"
+                  className={razorpayConfigured ? 'vsr-btn vsr-btn-secondary' : 'vsr-btn vsr-btn-primary'}
                 >
-                  <Wallet size={16} /> Pay ₹{order.totalInr} via UPI
+                  <Wallet size={16} /> Pay ₹{order.totalInr} via UPI App
                 </button>
                 <button
                   type="button"

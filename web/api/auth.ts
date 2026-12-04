@@ -21,6 +21,7 @@ import {
   verifyOtpChallengeToken,
   verifyPasscodeHash,
 } from './_lib/security';
+import { isFirebaseServerConfigured, verifyFirebasePhoneIdToken } from './_lib/firebaseAuth';
 import { dispatchBusinessNotification } from './_lib/notifications';
 import {
   getConfiguredOtpSmsProviders,
@@ -304,6 +305,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       sub: auth?.sub ?? null,
       adminConfigured: adminClaimed,
       supabaseConfigured: db.configured,
+      firebaseAuthConfigured: isFirebaseServerConfigured(),
       smsOtpConfigured: smsOtpProviders.length > 0,
       smsOtpProviders,
       transactionalSmsConfigured: transactionalSmsProviders.length > 0,
@@ -361,6 +363,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const signed = signOtpChallenge(challengeId, phone, otpCode, 180);
 
     if (db.configured) {
+      // Supersede any earlier unconsumed OTP challenges for this exact phone number
+      await sbRequest('otp_challenges', {
+        method: 'PATCH',
+        prefer: 'return=minimal',
+        query: { phone: `eq.${phone}`, consumed_at: 'is.null' },
+        body: { consumed_at: new Date().toISOString() },
+      });
+
       const stored = await sbRequest('otp_challenges', {
         method: 'POST',
         prefer: 'return=minimal',
@@ -380,6 +390,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
 
     const dispatch = await dispatchLiveOtp(phone, otpCode, email);
+    const allowPreview = (process.env.ALLOW_PREVIEW_OTP || '').trim().toLowerCase() !== 'false';
+    if (!dispatch.sent && !allowPreview) {
+      return sendJson(res, 503, {
+        ok: false,
+        error: dispatch.note || 'Live SMS OTP delivery failed or is not configured on the server.',
+      });
+    }
 
     return sendJson(res, 200, {
       ok: true,
@@ -389,8 +406,82 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       deliveryMode: dispatch.mode,
       deliveryChannelLabel: dispatch.channelLabel,
       deliveryNote: dispatch.note,
-      // Only surface preview OTP when no live SMS/WhatsApp/Email provider delivered it
+      // Only surface preview OTP when no live SMS/WhatsApp/Email provider delivered it and ALLOW_PREVIEW_OTP !== 'false'
       previewOtp: dispatch.sent ? undefined : otpCode,
+    });
+  }
+
+  if (action === 'customer_firebase_login') {
+    const ipLimit = checkRateLimit(`auth:firebase_login:ip:${clientIp}`, 15, 10 * 60_000);
+    if (!ipLimit.allowed) {
+      return sendRateLimitExceeded(res, ipLimit.retryAfterSeconds);
+    }
+
+    const idToken = typeof body.idToken === 'string' ? body.idToken.trim() : '';
+    const requestedPhoneRaw = typeof body.phone === 'string' ? body.phone.trim() : '';
+    const requestedPhone = requestedPhoneRaw ? normalizeIndianPhone(requestedPhoneRaw) : '';
+    const fullName = sanitizeText(body.name, 100);
+    const email = sanitizeText(body.email, 140);
+
+    if (!isValidEmail(email)) {
+      return sendJson(res, 400, { ok: false, error: 'Please provide a valid email address.' });
+    }
+
+    const verified = await verifyFirebasePhoneIdToken(idToken);
+    if (!verified.ok) {
+      return sendJson(res, verified.status, { ok: false, error: verified.error });
+    }
+
+    if (requestedPhone && requestedPhone !== verified.phone) {
+      return sendJson(res, 403, {
+        ok: false,
+        error: 'Verified Firebase phone number does not match the entered mobile number.',
+      });
+    }
+
+    const phoneLimit = checkRateLimit(`auth:firebase_login:phone:${verified.phone}`, 10, 10 * 60_000);
+    if (!phoneLimit.allowed) {
+      return sendRateLimitExceeded(res, phoneLimit.retryAfterSeconds);
+    }
+
+    if (db.configured) {
+      const existing = await sbRequest<Array<{ phone: string; full_name: string; email: string }>>('customers', {
+        query: { select: 'phone,full_name,email', phone: `eq.${verified.phone}`, limit: '1' },
+      });
+      if (existing.ok && existing.data && existing.data.length > 0) {
+        const current = existing.data[0];
+        await sbRequest('customers', {
+          method: 'PATCH',
+          query: { phone: `eq.${verified.phone}` },
+          body: {
+            full_name: fullName || current.full_name,
+            email: email || current.email,
+            is_verified: true,
+            updated_at: new Date().toISOString(),
+          },
+        });
+      } else {
+        await sbRequest('customers', {
+          method: 'POST',
+          body: { phone: verified.phone, full_name: fullName, email, is_verified: true },
+        });
+      }
+      await writeAuditLog({
+        actorRole: 'CUSTOMER',
+        actorSub: verified.phone,
+        action: 'CUSTOMER_FIREBASE_OTP_LOGIN',
+        targetId: verified.phone,
+        details: { ip: clientIp, firebaseUid: verified.uid },
+      });
+    }
+
+    const token = signSessionToken({ sub: verified.phone, role: 'CUSTOMER' }, 60 * 60 * 24 * 7);
+    return sendJson(res, 200, {
+      ok: true,
+      token,
+      phone: verified.phone,
+      role: 'CUSTOMER',
+      authProvider: 'firebase_phone',
     });
   }
 
@@ -439,6 +530,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       });
       if (challengeRes.ok && challengeRes.data && challengeRes.data.length > 0) {
         dbRow = challengeRes.data[0];
+        if (dbRow.phone && dbRow.phone !== phone) {
+          return sendJson(res, 401, {
+            ok: false,
+            error: 'This OTP belongs to a different mobile number. Request a new OTP.',
+          });
+        }
         if (dbRow.consumed_at) {
           markChallengeConsumedLocal(challengeId);
           return sendJson(res, 401, { ok: false, error: 'This OTP has already been used. Request a fresh code.' });

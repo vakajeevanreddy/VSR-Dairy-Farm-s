@@ -37,9 +37,16 @@ import { apiRequest } from '../utils/apiClient';
 import {
   isMobileDevice,
   notifyBrowserDelivered,
-  notifyBrowserOtp,
   openUpiPayment,
 } from '../utils/externalLinks';
+import {
+  confirmFirebasePhoneOtp,
+  isFirebaseWebConfigured,
+  resetFirebasePhoneSession,
+  sendFirebasePhoneOtp,
+  signOutFirebaseSession,
+} from '../utils/firebasePhoneAuth';
+import { openRazorpayCheckout } from '../utils/razorpayCheckout';
 
 const STORAGE_KEYS = {
   PRODUCTS: 'vsr_web_products_v2',
@@ -69,6 +76,14 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
+function writeJson(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore private-browsing / storage quota failures so React never crashes
+  }
+}
+
 async function sha256Hex(input: string): Promise<string> {
   if (typeof window !== 'undefined' && window.crypto?.subtle) {
     const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
@@ -81,6 +96,7 @@ async function sha256Hex(input: string): Promise<string> {
 
 export interface OtpState {
   phoneInput: string;
+  otpTargetPhone: string;
   nameInput: string;
   emailInput: string;
   otpInput: string;
@@ -112,8 +128,10 @@ interface StoreContextValue {
   apiConnected: boolean;
   needsSessionReauth: boolean;
   hasLiveAdminSession: boolean;
+  firebaseOtpConfigured: boolean;
   smsOtpConfigured: boolean;
   whatsappConfigured: boolean;
+  razorpayConfigured: boolean;
   isRefreshingOrders: boolean;
   refreshLiveOrders: (silent?: boolean) => Promise<void>;
   themeMode: ThemeMode;
@@ -194,6 +212,7 @@ interface StoreContextValue {
   paymentTransactions: PaymentTransaction[];
   refundRequests: RefundRequest[];
   submitUpiUtr: (orderNumber: string, utrNumber: string) => Promise<{ ok: boolean; error?: string }>;
+  payOrderWithRazorpay: (order: Order) => Promise<{ ok: boolean; error?: string; dismissed?: boolean }>;
   adminVerifyUpi: (orderNumber: string, utrNumber?: string) => Promise<{ ok: boolean; error?: string }>;
   markPaymentFailed: (orderNumber: string, reason: string) => Promise<void>;
   switchOrderToCod: (orderNumber: string) => Promise<{ ok: boolean; error?: string }>;
@@ -275,9 +294,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [customerToken, setCustomerToken] = useState<string | null>(null);
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [serverAdminConfigured, setServerAdminConfigured] = useState<boolean>(false);
+  const [firebaseOtpConfigured] = useState<boolean>(() => isFirebaseWebConfigured());
   const [smsOtpConfigured, setSmsOtpConfigured] = useState<boolean>(false);
   const [whatsappConfigured, setWhatsappConfigured] = useState<boolean>(false);
+  const [razorpayConfigured, setRazorpayConfigured] = useState<boolean>(false);
   const [isRefreshingOrders, setIsRefreshingOrders] = useState<boolean>(false);
+  const otpRequestSeqRef = React.useRef<number>(0);
 
   const [themeMode, setThemeMode] = useState<ThemeMode>(() =>
     readJson<ThemeMode>(STORAGE_KEYS.THEME, 'NIGHT'),
@@ -377,6 +399,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const [otpState, setOtpState] = useState<OtpState>({
     phoneInput: session.phone,
+    otpTargetPhone: '',
     nameInput: session.name,
     emailInput: session.email,
     otpInput: '',
@@ -399,12 +422,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     let active = true;
     const bootstrap = async () => {
       const [healthRes, authRes, catRes] = await Promise.all([
-        apiRequest<{ ok: boolean; supabaseConfigured: boolean; smsOtpConfigured?: boolean }>('/api/health'),
+        apiRequest<{
+          ok: boolean;
+          supabaseConfigured: boolean;
+          smsOtpConfigured?: boolean;
+          razorpayConfigured?: boolean;
+        }>('/api/health'),
         apiRequest<{
           ok: boolean;
           adminConfigured: boolean;
           smsOtpConfigured?: boolean;
           whatsappConfigured?: boolean;
+          razorpayConfigured?: boolean;
         }>('/api/auth'),
         apiRequest<{ ok: boolean; products: Array<Record<string, unknown>>; reviews: Array<Record<string, unknown>> }>('/api/catalog'),
       ]);
@@ -417,6 +446,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (healthRes.ok && typeof healthRes.data?.smsOtpConfigured === 'boolean') {
         setSmsOtpConfigured(healthRes.data.smsOtpConfigured);
       }
+      if (healthRes.ok && typeof healthRes.data?.razorpayConfigured === 'boolean') {
+        setRazorpayConfigured(healthRes.data.razorpayConfigured);
+      }
       if (authRes.ok && authRes.data) {
         setServerAdminConfigured(Boolean(authRes.data.adminConfigured));
         if (typeof authRes.data.smsOtpConfigured === 'boolean') {
@@ -424,6 +456,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
         if (typeof authRes.data.whatsappConfigured === 'boolean') {
           setWhatsappConfigured(authRes.data.whatsappConfigured);
+        }
+        if (typeof authRes.data.razorpayConfigured === 'boolean') {
+          setRazorpayConfigured(authRes.data.razorpayConfigured);
         }
       }
 
@@ -725,24 +760,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => window.clearInterval(id);
   }, []);
 
-  // Persist non-sensitive domain state to localStorage (never persist Bearer tokens)
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.THEME, JSON.stringify(themeMode)), [themeMode]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products)), [products]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart)), [cart]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders)), [orders]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.PAYMENTS, JSON.stringify(paymentTransactions)), [paymentTransactions]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.REFUNDS, JSON.stringify(refundRequests)), [refundRequests]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.SUBSCRIPTIONS, JSON.stringify(subscriptions)), [subscriptions]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(notifications)), [notifications]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.ADDRESSES, JSON.stringify(savedAddresses)), [savedAddresses]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.WISHLIST, JSON.stringify(wishlistIds)), [wishlistIds]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.RECENT, JSON.stringify(recentlyViewedIds)), [recentlyViewedIds]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.REVIEWS, JSON.stringify(reviews)), [reviews]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.ENQUIRIES, JSON.stringify(enquiries)), [enquiries]);
-  useEffect(() => localStorage.setItem(STORAGE_KEYS.RIDER, JSON.stringify(riderProfile)), [riderProfile]);
+  // Persist non-sensitive domain state safely to localStorage (never persist Bearer tokens)
+  useEffect(() => writeJson(STORAGE_KEYS.THEME, themeMode), [themeMode]);
+  useEffect(() => writeJson(STORAGE_KEYS.PRODUCTS, products), [products]);
+  useEffect(() => writeJson(STORAGE_KEYS.CART, cart), [cart]);
+  useEffect(() => writeJson(STORAGE_KEYS.ORDERS, orders), [orders]);
+  useEffect(() => writeJson(STORAGE_KEYS.PAYMENTS, paymentTransactions), [paymentTransactions]);
+  useEffect(() => writeJson(STORAGE_KEYS.REFUNDS, refundRequests), [refundRequests]);
+  useEffect(() => writeJson(STORAGE_KEYS.SUBSCRIPTIONS, subscriptions), [subscriptions]);
+  useEffect(() => writeJson(STORAGE_KEYS.NOTIFICATIONS, notifications), [notifications]);
+  useEffect(() => writeJson(STORAGE_KEYS.ADDRESSES, savedAddresses), [savedAddresses]);
+  useEffect(() => writeJson(STORAGE_KEYS.WISHLIST, wishlistIds), [wishlistIds]);
+  useEffect(() => writeJson(STORAGE_KEYS.RECENT, recentlyViewedIds), [recentlyViewedIds]);
+  useEffect(() => writeJson(STORAGE_KEYS.REVIEWS, reviews), [reviews]);
+  useEffect(() => writeJson(STORAGE_KEYS.ENQUIRIES, enquiries), [enquiries]);
+  useEffect(() => writeJson(STORAGE_KEYS.RIDER, riderProfile), [riderProfile]);
   useEffect(() => {
     const safeSession = { ...session, isOwnerModeUnlocked: false };
-    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(safeSession));
+    writeJson(STORAGE_KEYS.SESSION, safeSession);
   }, [session]);
 
   // OTP expiry & resend cooldown countdown
@@ -1187,11 +1222,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     setOtpState((prev) => {
       const changed = norm !== prev.phoneInput;
-      if (changed && prev.otpSent) {
+      if (changed) {
+        // Invalidate any in-flight OTP send request and clear Firebase reCAPTCHA/confirmation for old phone
+        otpRequestSeqRef.current += 1;
+        resetFirebasePhoneSession();
         return {
           ...prev,
           phoneInput: norm,
+          otpTargetPhone: '',
           otpSent: false,
+          isSending: false,
+          isVerifying: false,
           deliveryMode: '',
           deliveryChannelLabel: '',
           challengeToken: '',
@@ -1247,9 +1288,45 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     const cleanPhone = normalizeIndianMobile(otpState.phoneInput);
     const cleanEmail = otpState.emailInput.trim();
+    const requestSeq = ++otpRequestSeqRef.current;
+
     setOtpState((prev) => ({ ...prev, isSending: true, errorMessage: null }));
 
     try {
+      // Priority 1: Real-time Firebase Phone Auth SMS strictly to +91<cleanPhone>
+      if (firebaseOtpConfigured) {
+        const fbRes = await sendFirebasePhoneOtp(cleanPhone, 'vsr-firebase-recaptcha');
+        if (otpRequestSeqRef.current !== requestSeq) return;
+        if (!fbRes.ok) {
+          setOtpState((prev) => ({
+            ...prev,
+            isSending: false,
+            errorMessage: fbRes.error,
+          }));
+          return;
+        }
+        setOtpState((prev) => ({
+          ...prev,
+          phoneInput: cleanPhone,
+          otpTargetPhone: cleanPhone,
+          otpSent: true,
+          isSending: false,
+          resendCooldown: 30,
+          deliveryMode: 'FIREBASE_SMS',
+          deliveryChannelLabel: 'Firebase Live SMS',
+          challengeToken: '',
+          demoOtpCode: '',
+          otpInput: '',
+          secondsRemaining: 180,
+          attemptsLeft: 5,
+          errorMessage: null,
+          statusMessage: `Real-time SMS sent to +91 ${cleanPhone}. Check the inbox on that exact phone number.`,
+        }));
+        showToast(`Firebase SMS OTP sent to +91 ${cleanPhone}.`);
+        return;
+      }
+
+      // Priority 2: Server-side live SMS / WhatsApp / Email OTP
       const res = await apiRequest<{
         ok: boolean;
         challengeToken?: string;
@@ -1266,6 +1343,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ...(cleanEmail ? { email: cleanEmail } : {}),
         },
       });
+      if (otpRequestSeqRef.current !== requestSeq) return;
 
       if (!res.fallback) {
         if (!res.ok || !res.data?.challengeToken) {
@@ -1279,16 +1357,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const previewCode = res.data.previewOtp || '';
         const mode = res.data.deliveryMode || (previewCode ? 'PREVIEW_FALLBACK' : 'LIVE_SMS');
         const channelLabel =
-          res.data.deliveryChannelLabel || (previewCode ? 'On-Screen Preview OTP' : 'Mobile OTP');
-        const note =
-          res.data.deliveryNote ||
-          (previewCode
-            ? `No live SMS/WhatsApp provider responded — use OTP ${previewCode} shown above or configure an SMS gateway.`
-            : `Verification OTP dispatched via ${channelLabel} to +91 ${cleanPhone}.`);
+          res.data.deliveryChannelLabel || (previewCode ? 'Developer Test Mode' : 'Mobile OTP');
+        const note = previewCode
+          ? 'Live SMS gateway did not deliver an SMS. Configure Firebase Phone Auth or an SMS provider for real customer OTPs.'
+          : res.data.deliveryNote || `Verification OTP dispatched via ${channelLabel} to +91 ${cleanPhone}.`;
 
         setOtpState((prev) => ({
           ...prev,
           phoneInput: cleanPhone,
+          otpTargetPhone: cleanPhone,
           otpSent: true,
           isSending: false,
           resendCooldown: 30,
@@ -1302,36 +1379,37 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           errorMessage: null,
           statusMessage: note,
         }));
-        if (previewCode) {
-          showToast(`Preview OTP ${previewCode} ready for +91 ${cleanPhone}.`);
-          void notifyBrowserOtp(cleanPhone, previewCode);
-        } else {
-          showToast(`Verification OTP sent via ${channelLabel} to +91 ${cleanPhone}.`);
-        }
+        // Never fire same-device browser notification or expose OTP digits in toast!
+        showToast(
+          previewCode
+            ? `No live SMS sent for +91 ${cleanPhone} (developer test mode).`
+            : `Verification OTP sent via ${channelLabel} to +91 ${cleanPhone}.`,
+        );
         return;
       }
 
-      // Fallback when API backend is absent in static offline preview
+      // Static offline preview fallback (when API server is absent)
       const code = generateSixDigitOtp();
       setOtpState((prev) => ({
         ...prev,
         phoneInput: cleanPhone,
+        otpTargetPhone: cleanPhone,
         otpSent: true,
         isSending: false,
         resendCooldown: 20,
         deliveryMode: 'OFFLINE_PREVIEW',
-        deliveryChannelLabel: 'Offline Preview Mode',
+        deliveryChannelLabel: 'Offline Test Mode',
         challengeToken: '',
         demoOtpCode: code,
         otpInput: '',
         secondsRemaining: 180,
         attemptsLeft: 5,
         errorMessage: null,
-        statusMessage: `Offline preview mode — backend API unreachable. Use OTP ${code} to continue locally.`,
+        statusMessage: 'Offline preview mode — backend API unreachable. Use the collapsed Developer Test OTP option to continue locally.',
       }));
-      showToast(`Preview OTP ${code} ready for +91 ${cleanPhone}.`);
-      void notifyBrowserOtp(cleanPhone, code);
+      showToast(`Offline test mode for +91 ${cleanPhone} (no real SMS sent).`);
     } catch {
+      if (otpRequestSeqRef.current !== requestSeq) return;
       setOtpState((prev) => ({
         ...prev,
         isSending: false,
@@ -1339,6 +1417,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }));
     }
   };
+
+  const clearPreviousCustomerCache = useCallback(() => {
+    setOrders([]);
+    setPaymentTransactions([]);
+    setRefundRequests([]);
+    setSubscriptions([]);
+    setSavedAddresses([]);
+    setWishlistIds([]);
+    setNotifications((prev) => prev.filter((n) => n.recipientRole !== 'CUSTOMER'));
+    setActiveOrderNumber(null);
+  }, []);
 
   const verifyMobileOtp = async (): Promise<boolean> => {
     if (otpState.isVerifying) return false;
@@ -1364,12 +1453,69 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     const cleanPhone = normalizeIndianMobile(otpState.phoneInput);
+    if (otpState.otpTargetPhone && otpState.otpTargetPhone !== cleanPhone) {
+      setOtpState((prev) => ({
+        ...prev,
+        otpSent: false,
+        otpTargetPhone: '',
+        challengeToken: '',
+        demoOtpCode: '',
+        otpInput: '',
+        errorMessage: 'Mobile number changed. Request a fresh OTP for this number.',
+      }));
+      resetFirebasePhoneSession();
+      return false;
+    }
+
+    const switchingAccount = Boolean(session.phone && session.phone !== cleanPhone);
     const cleanName = otpState.nameInput.trim();
     const cleanEmail = otpState.emailInput.trim();
+    const resolvedName = cleanName || (switchingAccount ? '' : session.name);
+    const resolvedEmail = cleanEmail || (switchingAccount ? '' : session.email);
 
     setOtpState((prev) => ({ ...prev, isVerifying: true, errorMessage: null }));
     try {
-      if (otpState.challengeToken) {
+      if (otpState.deliveryMode === 'FIREBASE_SMS') {
+        const fbConfirm = await confirmFirebasePhoneOtp(cleanPhone, entered);
+        if (!fbConfirm.ok) {
+          const nextAttempts = Math.max(0, otpState.attemptsLeft - 1);
+          setOtpState((prev) => ({
+            ...prev,
+            isVerifying: false,
+            attemptsLeft: nextAttempts,
+            errorMessage: fbConfirm.error,
+          }));
+          return false;
+        }
+        const authRes = await apiRequest<{ ok: boolean; token?: string }>('/api/auth', {
+          method: 'POST',
+          body: {
+            action: 'customer_firebase_login',
+            idToken: fbConfirm.idToken,
+            phone: cleanPhone,
+            name: resolvedName,
+            email: resolvedEmail,
+          },
+        });
+        if (!authRes.fallback) {
+          if (!authRes.ok || !authRes.data?.token) {
+            setOtpState((prev) => ({
+              ...prev,
+              isVerifying: false,
+              errorMessage:
+                authRes.error || 'Server could not verify Firebase OTP token. Ensure FIREBASE_PROJECT_ID is set.',
+            }));
+            return false;
+          }
+          if (switchingAccount && !session.isOwnerModeUnlocked) {
+            clearPreviousCustomerCache();
+          }
+          setCustomerToken(authRes.data.token);
+          void syncAuthenticatedData(authRes.data.token, 'CUSTOMER');
+        } else if (switchingAccount && !session.isOwnerModeUnlocked) {
+          clearPreviousCustomerCache();
+        }
+      } else if (otpState.challengeToken) {
         const authRes = await apiRequest<{ ok: boolean; token?: string }>('/api/auth', {
           method: 'POST',
           body: {
@@ -1377,8 +1523,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             phone: cleanPhone,
             otpCode: entered,
             challengeToken: otpState.challengeToken,
-            name: cleanName || session.name,
-            email: cleanEmail || session.email,
+            name: resolvedName,
+            email: resolvedEmail,
           },
         });
         if (!authRes.fallback) {
@@ -1392,32 +1538,44 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             }));
             return false;
           }
+          if (switchingAccount && !session.isOwnerModeUnlocked) {
+            clearPreviousCustomerCache();
+          }
           setCustomerToken(authRes.data.token);
           void syncAuthenticatedData(authRes.data.token, 'CUSTOMER');
+        } else if (switchingAccount && !session.isOwnerModeUnlocked) {
+          clearPreviousCustomerCache();
         }
-      } else if (entered !== otpState.demoOtpCode) {
-        const nextAttempts = Math.max(0, otpState.attemptsLeft - 1);
-        setOtpState((prev) => ({
-          ...prev,
-          isVerifying: false,
-          attemptsLeft: nextAttempts,
-          errorMessage: `Incorrect OTP. ${nextAttempts} attempts remaining.`,
-        }));
-        return false;
+      } else {
+        if (entered !== otpState.demoOtpCode) {
+          const nextAttempts = Math.max(0, otpState.attemptsLeft - 1);
+          setOtpState((prev) => ({
+            ...prev,
+            isVerifying: false,
+            attemptsLeft: nextAttempts,
+            errorMessage: `Incorrect OTP. ${nextAttempts} attempts remaining.`,
+          }));
+          return false;
+        }
+        if (switchingAccount && !session.isOwnerModeUnlocked) {
+          clearPreviousCustomerCache();
+        }
       }
 
       setSession((prev) => ({
         ...prev,
         isVerified: true,
         phone: cleanPhone,
-        name: cleanName || prev.name,
-        email: cleanEmail || prev.email,
+        name: switchingAccount ? cleanName : cleanName || prev.name,
+        email: switchingAccount ? cleanEmail : cleanEmail || prev.email,
+        houseNo: switchingAccount ? '' : prev.houseNo,
       }));
       setShowLoginModal(false);
       setOtpState({
         phoneInput: cleanPhone,
-        nameInput: cleanName,
-        emailInput: cleanEmail,
+        otpTargetPhone: '',
+        nameInput: resolvedName,
+        emailInput: resolvedEmail,
         otpInput: '',
         otpSent: false,
         isSending: false,
@@ -1445,20 +1603,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const logoutCustomer = () => {
+    otpRequestSeqRef.current += 1;
+    void signOutFirebaseSession();
     setCustomerToken(null);
-    setSession((prev) => ({ ...prev, isVerified: false, phone: '', email: '' }));
+    setSession((prev) => ({ ...prev, isVerified: false, phone: '', name: '', email: '', houseNo: '' }));
     if (!session.isOwnerModeUnlocked) {
-      setOrders([]);
-      setPaymentTransactions([]);
-      setRefundRequests([]);
-      setSubscriptions([]);
-      setSavedAddresses([]);
-      setWishlistIds([]);
-      setNotifications((prev) => prev.filter((n) => n.recipientRole !== 'CUSTOMER'));
-      setActiveOrderNumber(null);
+      clearPreviousCustomerCache();
     }
     setOtpState({
       phoneInput: '',
+      otpTargetPhone: '',
       nameInput: '',
       emailInput: '',
       otpInput: '',
@@ -1894,6 +2048,140 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       ),
     );
     showToast(`Confirmed UPI credit for ${orderNumber} (UTR ${utr}).`);
+    return { ok: true };
+  };
+
+  const payOrderWithRazorpay = async (
+    order: Order,
+  ): Promise<{ ok: boolean; error?: string; dismissed?: boolean }> => {
+    const authToken = adminToken || customerToken;
+    if (!authToken) {
+      requireCustomerLiveSession('Please verify your mobile OTP to pay online via Razorpay.');
+      return { ok: false, error: 'Mobile OTP verification required.' };
+    }
+
+    const createRes = await apiRequest<{
+      ok: boolean;
+      keyId: string;
+      razorpayOrderId: string;
+      amountPaise: number;
+      currency: string;
+      orderNumber: string;
+      customerName?: string;
+      customerPhone?: string;
+      customerEmail?: string;
+    }>('/api/payments', {
+      method: 'POST',
+      token: authToken,
+      body: { action: 'create_razorpay_order', orderNumber: order.orderNumber },
+    });
+
+    if (createRes.fallback || !createRes.ok || !createRes.data?.razorpayOrderId || !createRes.data?.keyId) {
+      const msg =
+        createRes.error ||
+        'Online Razorpay checkout is not available right now. Please use Direct UPI QR or Cash on Delivery.';
+      showToast(msg);
+      return { ok: false, error: msg };
+    }
+
+    const launch = await openRazorpayCheckout({
+      keyId: createRes.data.keyId,
+      razorpayOrderId: createRes.data.razorpayOrderId,
+      amountPaise: createRes.data.amountPaise,
+      currency: createRes.data.currency || 'INR',
+      orderNumber: order.orderNumber,
+      brandName: VSR_CONSTANTS.BRAND_NAME,
+      description: `Fresh Buffalo Dairy Order ${order.orderNumber}`,
+      customerName: createRes.data.customerName || order.customerName,
+      customerPhone: createRes.data.customerPhone || order.customerPhone,
+      customerEmail: createRes.data.customerEmail || session.email || undefined,
+    });
+
+    if (launch.status === 'DISMISSED') {
+      showToast('Razorpay window closed before completing payment.');
+      return { ok: false, dismissed: true };
+    }
+
+    if (launch.status === 'FAILED') {
+      await markPaymentFailed(order.orderNumber, launch.reason);
+      return { ok: false, error: launch.reason };
+    }
+
+    const verifyRes = await apiRequest<{
+      ok: boolean;
+      status?: string;
+      utrNumber?: string;
+      signatureVerified?: boolean;
+    }>('/api/payments', {
+      method: 'POST',
+      token: authToken,
+      body: {
+        action: 'verify_razorpay_payment',
+        orderNumber: order.orderNumber,
+        razorpayOrderId: launch.payload.razorpay_order_id,
+        razorpayPaymentId: launch.payload.razorpay_payment_id,
+        razorpaySignature: launch.payload.razorpay_signature,
+      },
+    });
+
+    if (verifyRes.fallback || !verifyRes.ok) {
+      const msg =
+        verifyRes.error ||
+        'Payment completed in gateway, awaiting confirmation. Tap Refresh Status in a moment.';
+      showToast(msg);
+      return { ok: false, error: msg };
+    }
+
+    const payId = verifyRes.data?.utrNumber || launch.payload.razorpay_payment_id;
+    setPaymentTransactions((prev) => {
+      const exists = prev.some((t) => t.orderNumber === order.orderNumber);
+      if (exists) {
+        return prev.map((t) =>
+          t.orderNumber === order.orderNumber
+            ? {
+                ...t,
+                method: 'UPI',
+                utrNumber: payId,
+                status: 'VERIFIED',
+                signatureVerified: true,
+                failureReason: '',
+                verifiedAtMillis: Date.now(),
+              }
+            : t,
+        );
+      }
+      return [
+        {
+          id: `tx-${Date.now()}`,
+          orderNumber: order.orderNumber,
+          customerPhone: order.customerPhone,
+          idempotencyKey: `pay_${order.orderNumber}`,
+          method: 'UPI',
+          amountInr: order.totalInr,
+          utrNumber: payId,
+          status: 'VERIFIED',
+          receiptNumber: order.receiptNumber || '',
+          signatureVerified: true,
+          failureReason: '',
+          verifiedAtMillis: Date.now(),
+          createdAtMillis: Date.now(),
+        },
+        ...prev,
+      ];
+    });
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.orderNumber === order.orderNumber
+          ? {
+              ...o,
+              utrNumber: payId,
+              paymentStatus: `Paid via Online Gateway (Verified • ${payId})`,
+            }
+          : o,
+      ),
+    );
+    showToast(`Payment verified instantly for ${order.orderNumber} (${payId})!`);
+    void syncAuthenticatedData(authToken, adminToken ? 'ADMIN' : 'CUSTOMER');
     return { ok: true };
   };
 
@@ -2708,7 +2996,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const salt = String(Date.now());
     const hash = await sha256Hex(`${salt}:${clean}`);
     const meta = { hash, salt };
-    localStorage.setItem(STORAGE_KEYS.FALLBACK_ADMIN_SALT, JSON.stringify(meta));
+    writeJson(STORAGE_KEYS.FALLBACK_ADMIN_SALT, meta);
     setFallbackAdminMeta(meta);
     setSession((prev) => ({ ...prev, isOwnerModeUnlocked: true }));
     showToast(`Admin passcode claimed & unlocked for ${VSR_CONSTANTS.OWNER_NAME}.`);
@@ -2859,8 +3147,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         apiConnected,
         needsSessionReauth,
         hasLiveAdminSession,
+        firebaseOtpConfigured,
         smsOtpConfigured,
         whatsappConfigured,
+        razorpayConfigured,
         isRefreshingOrders,
         refreshLiveOrders,
         themeMode,
@@ -2924,6 +3214,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         paymentTransactions,
         refundRequests,
         submitUpiUtr,
+        payOrderWithRazorpay,
         adminVerifyUpi,
         markPaymentFailed,
         switchOrderToCod,

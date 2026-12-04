@@ -1,0 +1,89 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidAuthMethod(method) {
+      return method == 'FIREBASE_PHONE' || method == 'GOOGLE';
+    }
+
+    function isValidPhoneField(phone) {
+      return phone is string && (phone == '' || phone.matches('^[6-9][0-9]{9}$'));
+    }
+
+    function isValidUserProfileCreate(data, userId) {
+      return data.keys().hasOnly([
+          'userId',
+          'phone',
+          'name',
+          'email',
+          'authMethod',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId',
+          'phone',
+          'name',
+          'email',
+          'authMethod',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId == userId
+        && isValidPhoneField(data.phone)
+        && data.name is string && data.name.size() <= 100
+        && data.email is string && data.email.size() <= 140
+        && isValidAuthMethod(data.authMethod)
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserProfileUpdate(data, existing, userId) {
+      return data.keys().hasOnly([
+          'userId',
+          'phone',
+          'name',
+          'email',
+          'authMethod',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.diff(existing).affectedKeys().hasOnly([
+          'phone',
+          'name',
+          'email',
+          'authMethod',
+          'updatedAt'
+        ])
+        && data.userId == userId
+        && data.userId == existing.userId
+        && data.createdAt == existing.createdAt
+        && isValidPhoneField(data.phone)
+        && data.name is string && data.name.size() <= 100
+        && data.email is string && data.email.size() <= 140
+        && isValidAuthMethod(data.authMethod)
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidUserProfileCreate(request.resource.data, userId);
+      allow update: if isOwner(userId) && isValidUserProfileUpdate(request.resource.data, resource.data, userId);
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny for every other collection and path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

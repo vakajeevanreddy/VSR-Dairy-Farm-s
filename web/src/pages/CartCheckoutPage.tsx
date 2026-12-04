@@ -40,6 +40,7 @@ export const CartCheckoutPage: React.FC = () => {
     savedAddresses,
     saveAddress,
     openLoginModal,
+    razorpayConfigured,
     isPlacingOrder,
     placeOrder,
   } = useStore();
@@ -509,8 +510,12 @@ export const CartCheckoutPage: React.FC = () => {
               },
               {
                 id: 'UPI' as PaymentMethod,
-                title: `Direct UPI Deep-Link (${VSR_CONSTANTS.UPI_ID})`,
-                sub: 'Opens GPay / PhonePe / Paytm right after order placement; submit your 12-digit UTR on the tracking page for an instant receipt.',
+                title: razorpayConfigured
+                  ? 'Instant Online Payment (Razorpay — UPI / GPay / Cards)'
+                  : `Direct UPI Deep-Link (${VSR_CONSTANTS.UPI_ID})`,
+                sub: razorpayConfigured
+                  ? 'Pay securely via GPay, PhonePe, Paytm, or Cards on the tracking screen right after placing your order for instant automatic verification (Direct UPI QR also available).'
+                  : 'Opens GPay / PhonePe / Paytm right after order placement; submit your 12-digit UTR on the tracking page for an instant receipt.',
               },
             ]
           ).map((opt) => {

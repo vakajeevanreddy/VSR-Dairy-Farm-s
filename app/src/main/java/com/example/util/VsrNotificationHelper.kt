@@ -16,8 +16,12 @@ import com.example.R
 import com.example.data.OrderEntity
 import com.example.data.VsrConstants
 
+/**
+ * Posts local order-delivery receipts for customer and owner.
+ * Login OTP codes are intentionally NEVER delivered via local device notifications;
+ * real-time SMS OTPs are dispatched strictly by Firebase Phone Auth to the entered SIM number.
+ */
 object VsrNotificationHelper {
-  const val CHANNEL_OTP = "vsr_otp_channel"
   const val CHANNEL_DELIVERY = "vsr_delivery_channel"
 
   fun hasNotificationPermission(context: Context): Boolean {
@@ -35,15 +39,6 @@ object VsrNotificationHelper {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
-    val otpChannel = NotificationChannel(
-      CHANNEL_OTP,
-      "Mobile OTP Verification",
-      NotificationManager.IMPORTANCE_HIGH,
-    ).apply {
-      description = "Delivers 6-digit login verification OTP codes on your device."
-      enableVibration(true)
-    }
-
     val deliveryChannel = NotificationChannel(
       CHANNEL_DELIVERY,
       "Order Tracking & Delivery Alerts",
@@ -53,45 +48,7 @@ object VsrNotificationHelper {
       enableVibration(true)
     }
 
-    manager.createNotificationChannels(listOf(otpChannel, deliveryChannel))
-  }
-
-  fun showOtpNotification(
-    context: Context,
-    phoneTenDigits: String,
-    otpCode: String,
-  ): Boolean {
-    ensureChannels(context)
-    if (!hasNotificationPermission(context)) return false
-
-    val launchIntent = Intent(context, MainActivity::class.java).apply {
-      flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-    }
-    val pendingIntent = PendingIntent.getActivity(
-      context,
-      1001,
-      launchIntent,
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
-
-    val notification = NotificationCompat.Builder(context, CHANNEL_OTP)
-      .setSmallIcon(R.drawable.img_vsr_logo)
-      .setContentTitle("${VsrConstants.BRAND_NAME} • Verification OTP: $otpCode")
-      .setContentText("Use OTP $otpCode to verify +91 $phoneTenDigits. Valid for 2 minutes.")
-      .setStyle(
-        NotificationCompat.BigTextStyle()
-          .bigText("Your 6-digit ${VsrConstants.BRAND_NAME} verification OTP for +91 $phoneTenDigits is $otpCode. Valid for 2 minutes.")
-      )
-      .setPriority(NotificationCompat.PRIORITY_HIGH)
-      .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-      .setAutoCancel(true)
-      .setContentIntent(pendingIntent)
-      .build()
-
-    return runCatching {
-      NotificationManagerCompat.from(context).notify(10101, notification)
-      true
-    }.getOrDefault(false)
+    manager.createNotificationChannel(deliveryChannel)
   }
 
   fun showDeliveredMessages(
