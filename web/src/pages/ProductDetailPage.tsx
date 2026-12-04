@@ -475,7 +475,7 @@ export const ProductDetailPage: React.FC = () => {
                 fontSize: '0.86rem',
               }}
             >
-              Delivery currently covers Kavali, Allur, Bogole &amp; Dagadarthi (524201–524401).
+              Delivery covers all areas of Kavali (524201, 524202, 524203, 524142).
             </div>
           )}
         </div>

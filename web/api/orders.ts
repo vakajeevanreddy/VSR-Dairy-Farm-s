@@ -236,7 +236,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (!zone) {
       return sendJson(res, 400, {
         ok: false,
-        error: 'Delivery covers Kavali, Allur, Bogole & Dagadarthi PINs (524201-524401).',
+        error: 'Delivery covers Kavali all areas only (PINs 524201, 524202, 524203, 524142).',
       });
     }
 

@@ -477,19 +477,23 @@ textarea:focus-visible,
 }
 
 .vsr-carousel-enter-ltr {
-  animation: vsrSlideInLtr 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+  animation: vsrSlideInLtr 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .vsr-carousel-exit-right {
-  animation: vsrSlideOutRight 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+  animation: vsrSlideOutRight 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .vsr-carousel-enter-rtl {
-  animation: vsrSlideInRtl 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+  animation: vsrSlideInRtl 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .vsr-carousel-exit-left {
-  animation: vsrSlideOutLeft 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+  animation: vsrSlideOutLeft 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .vsr-carousel-timer-fill {
@@ -498,13 +502,15 @@ textarea:focus-visible,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html {
+    scroll-behavior: auto !important;
+  }
+  .vsr-orb,
+  .vsr-skeleton,
+  .vsr-rider-pulse,
+  .vsr-fade-up {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }
 

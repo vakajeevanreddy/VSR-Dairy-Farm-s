@@ -357,7 +357,7 @@ export const CartCheckoutPage: React.FC = () => {
             </div>
           ) : (
             <div style={{ fontSize: '0.8rem', color: 'var(--status-error)', fontWeight: 700 }}>
-              PIN {checkoutPinCode || '—'} is outside our active Kavali route (524201, 524202, 524203, 524142, 524301, 524302, 524401).
+              PIN {checkoutPinCode || '—'} is outside our active Kavali all-areas route (524201, 524202, 524203, 524142).
             </div>
           )}
 

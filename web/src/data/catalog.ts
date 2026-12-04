@@ -66,9 +66,9 @@ export const VSR_FARM_GALLERY: FarmGallerySlide[] = [
     alt: 'Fresh pure buffalo milk pouring into stainless steel dairy can at dawn with buffaloes in background',
   },
   {
-    id: 'heritage-pasture',
+    id: 'vsr-pasture',
     src: imgFarmHero,
-    title: 'Family Farm Since 1980',
+    title: 'VSR Family Farm Since 1980',
     caption: 'Morning 6:00 AM & Evening 5:00 PM batches near Sai Baba Temple, Kavali',
     alt: 'VSR Dairy Farms green buffalo pasture in Kavali',
   },
@@ -200,45 +200,6 @@ export const KAVALI_ZONES: KavaliDeliveryZone[] = [
     etaMinutes: 36,
     lat: 14.91,
     lng: 80.036,
-  },
-  {
-    id: 'allur-coastal',
-    pinCode: '524301',
-    areaName: 'Allur & Coastal Belt',
-    deliveryWindow: 'Morning 7:15 AM - 10:00 AM',
-    baseFeeInr: 35,
-    freeAboveInr: 450,
-    minOrderInr: 50,
-    distanceKm: 17.5,
-    etaMinutes: 48,
-    lat: 14.688,
-    lng: 80.052,
-  },
-  {
-    id: 'bogole-nh16',
-    pinCode: '524302',
-    areaName: 'Bogole & NH16 Corridor',
-    deliveryWindow: 'Morning 7:00 AM - 9:45 AM',
-    baseFeeInr: 35,
-    freeAboveInr: 450,
-    minOrderInr: 50,
-    distanceKm: 11.2,
-    etaMinutes: 38,
-    lat: 14.815,
-    lng: 79.994,
-  },
-  {
-    id: 'dagadarthi-villages',
-    pinCode: '524401',
-    areaName: 'Dagadarthi & Nearby Villages',
-    deliveryWindow: 'Morning 7:30 AM - 10:15 AM',
-    baseFeeInr: 40,
-    freeAboveInr: 500,
-    minOrderInr: 50,
-    distanceKm: 14.0,
-    etaMinutes: 42,
-    lat: 14.774,
-    lng: 79.927,
   },
 ];
 
@@ -388,7 +349,7 @@ export const INITIAL_PRODUCTS: DairyProduct[] = [
       },
       {
         src: imgFarmHero,
-        alt: 'VSR Dairy Farms heritage pasture',
+        alt: 'VSR Dairy Farms pasture in Kavali',
         caption: 'Traditional preparation since 1980',
       },
     ],
@@ -576,7 +537,7 @@ export function findNearestKavaliZone(lat: number, lng: number): {
 } {
   const distanceFromHubKm =
     Math.round(haversineKm(lat, lng, VSR_CONSTANTS.MAPS_LAT, VSR_CONSTANTS.MAPS_LNG) * 10) / 10;
-  if (distanceFromHubKm > 28) {
+  if (distanceFromHubKm > 10) {
     return { zone: null, distanceFromHubKm };
   }
   let best = KAVALI_ZONES[0];
@@ -613,7 +574,7 @@ export function evaluateCoupon(rawCode: string, subtotalInr: number) {
         : { code, valid: false, discountInr: 0, message: 'VSR50 requires a minimum order of ₹400.' };
     case 'FRESH1980':
       return subtotalInr >= 150
-        ? { code, valid: true, discountInr: 30, message: 'Heritage ₹30 discount applied' }
+        ? { code, valid: true, discountInr: 30, message: 'VSR ₹30 discount applied' }
         : { code, valid: false, discountInr: 0, message: 'FRESH1980 requires a minimum order of ₹150.' };
     default:
       return {

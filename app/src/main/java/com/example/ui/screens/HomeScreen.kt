@@ -282,11 +282,11 @@ fun HomeScreen(
         FarmJourneyCard(modifier = Modifier.animateItem())
       }
 
-      // 6. Heritage Story (Since 1980)
+      // 6. VSR Story (Since 1980)
       item(key = "story") {
         GlassCard(strong = true, modifier = Modifier.animateItem()) {
           Text(
-            text = "Our Farm Heritage • Since 1980",
+            text = "VSR Story • Since 1980",
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
           )
@@ -337,7 +337,7 @@ fun HomeScreen(
           }
           Spacer(modifier = Modifier.height(4.dp))
           Text(
-            text = "Serving ${VsrConstants.ADDRESS}, Allur (524301), Bogole (524302) & Dagadarthi (524401).",
+            text = "Serving ${VsrConstants.ADDRESS} and all Kavali areas (524201, 524202, 524203, 524142).",
             style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )

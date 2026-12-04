@@ -634,7 +634,7 @@ class VsrDairyViewModel(
     if (zone == null) {
       localState.update {
         it.copy(
-          snackbarMessage = "Delivery covers Kavali, Allur, Bogole & Dagadarthi (524201, 524202, 524203, 524142, 524301, 524302, 524401).",
+          snackbarMessage = "Delivery covers Kavali all areas only (524201, 524202, 524203, 524142).",
         )
       }
       return
@@ -731,7 +731,7 @@ class VsrDairyViewModel(
         }
       }
     } else {
-      localState.update { it.copy(ownerPinError = "Invalid Owner PIN. Hint: Heritage year 1980.") }
+      localState.update { it.copy(ownerPinError = "Invalid Owner PIN. Hint: VSR founding year 1980.") }
     }
   }
 

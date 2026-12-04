@@ -68,6 +68,13 @@ export const HomePage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    VSR_FARM_GALLERY.forEach((slide) => {
+      const preload = new Image();
+      preload.src = slide.src;
+    });
+  }, []);
+
+  useEffect(() => {
     if (isCarouselHovered || isCarouselPaused) return undefined;
     const timer = window.setInterval(() => {
       goToSlide(slideIndexRef.current + 1, 'ltr');
@@ -107,13 +114,13 @@ export const HomePage: React.FC = () => {
           );
         } else {
           setLocationMsg(
-            `Your current GPS location is ${distanceFromHubKm} km from Kavali hub (outside our 28 km fresh-chilled radius). Message CH. Harish on WhatsApp for bulk inquiries.`,
+            `Your current GPS location is ${distanceFromHubKm} km from Kavali hub (we deliver across Kavali all areas within 10 km). Message CH. Harish on WhatsApp for bulk inquiries.`,
           );
         }
       },
       () => {
         setLocating(false);
-        setLocationMsg('Location permission denied. Enter your Kavali / nearby PIN code (524201–524401) manually.');
+        setLocationMsg('Location permission denied. Enter your Kavali PIN code (524201, 524202, 524203, 524142) manually.');
       },
       { enableHighAccuracy: false, timeout: 8000 },
     );
@@ -179,7 +186,7 @@ export const HomePage: React.FC = () => {
             className="vsr-btn vsr-btn-secondary"
             style={{ minHeight: 34, padding: '4px 12px', fontSize: '0.8rem' }}
           >
-            Our 1980 Story
+            VSR Story
           </button>
           <button
             type="button"
@@ -209,7 +216,7 @@ export const HomePage: React.FC = () => {
           <div style={{ padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span className="vsr-pill" style={{ color: 'var(--accent-primary)' }}>
-                <ShieldCheck size={14} /> Heritage Dairy {VSR_CONSTANTS.HERITAGE}
+                <ShieldCheck size={14} /> VSR Dairy {VSR_CONSTANTS.HERITAGE}
               </span>
               <span className="vsr-pill">
                 <MapPin size={14} /> {VSR_CONSTANTS.LANDMARK}
@@ -540,15 +547,15 @@ export const HomePage: React.FC = () => {
         )}
       </section>
 
-      {/* Heritage Story Since 1980 + Grounded Quality Standards */}
+      {/* VSR Story Since 1980 + Grounded Quality Standards */}
       <section id="home-story" className="vsr-glass-card vsr-glass-card-strong">
         <div className="vsr-grid-2" style={{ gap: 22, alignItems: 'center' }}>
           <div style={{ display: 'grid', gap: 12 }}>
             <span className="vsr-pill" style={{ width: 'fit-content', color: 'var(--accent-primary)' }}>
-              <History size={14} /> Over Four Decades in Kavali ({VSR_CONSTANTS.HERITAGE})
+              <History size={14} /> Serving Kavali Families ({VSR_CONSTANTS.HERITAGE})
             </span>
             <h2 style={{ margin: 0, fontSize: '1.58rem', fontWeight: 800 }}>
-              Our Heritage Story — Since 1980
+              VSR Story — Since 1980
             </h2>
             <p style={{ margin: 0, lineHeight: 1.65, color: 'var(--text-muted)' }}>
               Founded in 1980 and carried forward personally by{' '}
@@ -705,8 +712,8 @@ export const HomePage: React.FC = () => {
             </button>
           </div>
           <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-            We deliver across Kavali, Allur, Bogole, and Dagadarthi PIN codes:{' '}
-            <strong>524201, 524202, 524203, 524142, 524301, 524302, 524401</strong>.
+            We deliver across <strong>Kavali — all town &amp; local areas</strong> only:{' '}
+            <strong>524201, 524202, 524203, 524142</strong>.
           </p>
 
           {locationMsg && (
@@ -781,7 +788,7 @@ export const HomePage: React.FC = () => {
                 fontSize: '0.88rem',
               }}
             >
-              Enter a Kavali / Allur / Bogole / Dagadarthi PIN (e.g. 524201) or message CH. Harish on
+              Enter a valid Kavali PIN (524201, 524202, 524203, 524142) or message CH. Harish on
               WhatsApp for bulk orders.
             </div>
           )}

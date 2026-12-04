@@ -214,7 +214,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (!findServerZone(pinCode, streetLocality)) {
       return sendJson(res, 400, {
         ok: false,
-        error: 'Addresses must be within Kavali, Allur, Bogole or Dagadarthi service PINs.',
+        error: 'Addresses must be within Kavali delivery PINs (524201, 524202, 524203, 524142).',
       });
     }
 

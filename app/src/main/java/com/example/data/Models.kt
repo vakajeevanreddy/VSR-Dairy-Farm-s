@@ -242,33 +242,6 @@ object KavaliZones {
         distanceKm = 5.4,
         etaMinutes = 36,
       ),
-      KavaliDeliveryZone(
-        pinCode = "524301",
-        areaName = "Allur & Coastal Belt",
-        deliveryWindow = "Morning 7:15 AM - 10:00 AM",
-        baseFeeInr = 35,
-        freeAboveInr = 450,
-        distanceKm = 17.5,
-        etaMinutes = 48,
-      ),
-      KavaliDeliveryZone(
-        pinCode = "524302",
-        areaName = "Bogole & NH16 Corridor",
-        deliveryWindow = "Morning 7:00 AM - 9:45 AM",
-        baseFeeInr = 35,
-        freeAboveInr = 450,
-        distanceKm = 11.2,
-        etaMinutes = 38,
-      ),
-      KavaliDeliveryZone(
-        pinCode = "524401",
-        areaName = "Dagadarthi & Nearby Villages",
-        deliveryWindow = "Morning 7:30 AM - 10:15 AM",
-        baseFeeInr = 40,
-        freeAboveInr = 500,
-        distanceKm = 14.0,
-        etaMinutes = 42,
-      ),
     )
 
   fun findByPinOrArea(pinCode: String, areaHint: String = ""): KavaliDeliveryZone? {
@@ -312,7 +285,7 @@ object PricingCalculator {
       }
       "FRESH1980" -> {
         if (subtotalInr >= 150) {
-          CouponResult(code, true, 30, "Heritage ₹30 discount applied")
+          CouponResult(code, true, 30, "VSR ₹30 discount applied")
         } else {
           CouponResult(code, false, 0, "FRESH1980 requires a minimum order of ₹150.")
         }

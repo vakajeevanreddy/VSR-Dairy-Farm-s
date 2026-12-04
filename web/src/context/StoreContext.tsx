@@ -1255,7 +1255,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const zone = findZoneByPinOrArea(params.pinCode, params.streetLocality);
     if (!zone) {
       showToast(
-        'Delivery covers Kavali, Allur, Bogole & Dagadarthi (524201, 524202, 524203, 524142, 524301, 524302, 524401).',
+        'Delivery covers all areas of Kavali only (524201, 524202, 524203, 524142).',
       );
       return null;
     }
@@ -1702,7 +1702,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return null;
     }
     if (!params.houseNo.trim() || !findZoneByPinOrArea(params.pinCode, params.streetLocality)) {
-      showToast('Enter your house number and a valid Kavali PIN code (524201–524401).');
+      showToast('Enter your house number and a valid Kavali PIN code (524201, 524202, 524203, 524142).');
       return null;
     }
 

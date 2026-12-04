@@ -94,9 +94,12 @@ class ExampleUnitTest {
     val zone = KavaliZones.findByPinOrArea("524201", "Sai Baba Temple")
     assertNotNull(zone)
     assertEquals(0, zone?.baseFeeInr)
-    assertNotNull(KavaliZones.findByPinOrArea("524301")) // Allur
-    assertNotNull(KavaliZones.findByPinOrArea("524302")) // Bogole
-    assertNotNull(KavaliZones.findByPinOrArea("524401")) // Dagadarthi
+    assertNotNull(KavaliZones.findByPinOrArea("524202")) // Kavali Station / Musunuru
+    assertNotNull(KavaliZones.findByPinOrArea("524203")) // Kavali Outskirts
+    assertNotNull(KavaliZones.findByPinOrArea("524142")) // Maddurupadu / Kavali East
+    assertNull(KavaliZones.findByPinOrArea("524301")) // Removed Allur
+    assertNull(KavaliZones.findByPinOrArea("524302")) // Removed Bogole
+    assertNull(KavaliZones.findByPinOrArea("524401")) // Removed Dagadarthi
     assertNull(KavaliZones.findByPinOrArea("500001"))
   }
 
