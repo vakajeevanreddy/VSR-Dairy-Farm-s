@@ -303,17 +303,41 @@ export const HomePage: React.FC = () => {
         <div className="vsr-grid-2" style={{ gap: 0, alignItems: 'stretch' }}>
           <div style={{ padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span className="vsr-pill" style={{ color: 'var(--accent-primary)' }}>
+              <span
+                className="vsr-pill"
+                style={{
+                  background: 'var(--vsr-citrus)',
+                  borderColor: 'rgba(21, 59, 80, 0.22)',
+                  color: '#153b50',
+                }}
+              >
                 <ShieldCheck size={14} /> VSR Dairy {VSR_CONSTANTS.HERITAGE}
               </span>
-              <span className="vsr-pill">
+              <span
+                className="vsr-pill"
+                style={{
+                  background: 'var(--gold-soft)',
+                  borderColor: 'var(--vsr-butter)',
+                  color: 'var(--text-primary)',
+                }}
+              >
                 <MapPin size={14} /> {VSR_CONSTANTS.LANDMARK}
               </span>
             </div>
 
             <h1 style={{ margin: 0, fontSize: 'clamp(1.75rem, 3.6vw, 2.65rem)', fontWeight: 800, lineHeight: 1.12 }}>
               Pure Buffalo Milk, Paneer, Ghee &amp; Curd in{' '}
-              <span style={{ color: 'var(--accent-primary)' }}>Kavali</span>
+              <span
+                style={{
+                  color: '#153b50',
+                  background: 'var(--vsr-citrus)',
+                  padding: '0 10px',
+                  borderRadius: 10,
+                  display: 'inline-block',
+                }}
+              >
+                Kavali
+              </span>
             </h1>
 
             <p className="vsr-serif-italic" style={{ margin: 0, fontSize: '1.08rem', color: 'var(--text-muted)' }}>
@@ -410,7 +434,7 @@ export const HomePage: React.FC = () => {
                 position: 'absolute',
                 inset: 0,
                 background:
-                  'linear-gradient(180deg, rgba(12,22,18,0.18) 0%, rgba(12,22,18,0.04) 45%, rgba(12,22,18,0.8) 100%)',
+                  'linear-gradient(180deg, rgba(21,59,80,0.22) 0%, rgba(21,59,80,0.04) 45%, rgba(21,59,80,0.86) 100%)',
                 zIndex: 3,
                 pointerEvents: 'none',
               }}
@@ -482,13 +506,13 @@ export const HomePage: React.FC = () => {
                 style={{
                   padding: '9px 13px',
                   borderRadius: 14,
-                  background: 'rgba(12, 22, 18, 0.88)',
+                  background: 'rgba(21, 59, 80, 0.90)',
                   color: 'var(--photo-scrim-text)',
                   border: '1px solid var(--glass-border-gold)',
                   maxWidth: 'calc(100% - 110px)',
                 }}
               >
-                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--vsr-gold)' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--vsr-butter)' }}>
                   {currentSlide.title}
                 </div>
                 <div style={{ fontSize: '0.76rem', color: 'var(--photo-scrim-muted)', marginTop: 2 }}>
@@ -571,7 +595,7 @@ export const HomePage: React.FC = () => {
                       padding: 0,
                       border: 0,
                       borderRadius: 999,
-                      background: isActive ? 'var(--vsr-gold)' : 'rgba(234,230,216,0.45)',
+                      background: isActive ? 'var(--vsr-citrus)' : 'rgba(255,249,239,0.52)',
                       cursor: 'pointer',
                       transition: 'width 0.25s ease, background-color 0.25s ease',
                     }}
@@ -591,7 +615,7 @@ export const HomePage: React.FC = () => {
                   left: 0,
                   right: 0,
                   height: 3,
-                  background: 'linear-gradient(90deg, var(--vsr-teal), var(--vsr-gold))',
+                  background: 'linear-gradient(90deg, var(--vsr-citrus), var(--vsr-butter))',
                   zIndex: 5,
                 }}
               />

@@ -287,7 +287,7 @@ private fun ContactCard(
     ) {
       Button(
         onClick = onWhatsApp,
-        colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color(0xFFF7F5EE)),
         modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("support_whatsapp_button"),
       ) {
         Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))

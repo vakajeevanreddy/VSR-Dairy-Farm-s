@@ -103,6 +103,7 @@ import com.example.ui.components.ProductShowcaseCard
 import com.example.ui.components.vsrTextFieldColors
 import com.example.ui.theme.HeroTaglineItalicStyle
 import com.example.ui.theme.LocalVsrGlass
+import com.example.ui.theme.VsrAmberGold
 import com.example.ui.theme.VsrGoldAccent
 import com.example.ui.theme.WhatsAppGreen
 import com.example.util.ExternalIntents
@@ -412,7 +413,7 @@ fun HomeScreen(
                       "Hello ${VsrConstants.OWNER_NAME}, I have a query about ${VsrConstants.BRAND_NAME} delivery near Sai Baba Temple, Kavali.",
                     )
                   },
-                  colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color.White),
+                  colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color(0xFFF7F5EE)),
                   modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize(),
                 ) {
                   Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -440,7 +441,7 @@ fun HomeScreen(
                       "Hello ${VsrConstants.OWNER_NAME}, I have a query about ${VsrConstants.BRAND_NAME} delivery near Sai Baba Temple, Kavali.",
                     )
                   },
-                  colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color.White),
+                  colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color(0xFFF7F5EE)),
                   modifier = Modifier.weight(1f).minimumInteractiveComponentSize(),
                 ) {
                   Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -578,7 +579,7 @@ private fun AnimatedFarmHeroCard(
     Canvas(modifier = Modifier.fillMaxSize()) {
       val w = size.width
       val h = size.height
-      val particleColor = if (isDark) Color(0x99FFE082) else Color(0x88FFF3C4)
+      val particleColor = if (isDark) Color(0x99D6E8A5) else Color(0x99FFF9EF)
       for (i in 0 until 8) {
         val xRatio = ((i * 0.13f + 0.08f) + 0.04f * particlePhase) % 1f
         val yRatio = ((i * 0.17f + 0.12f) - 0.06f * particlePhase).coerceIn(0.05f, 0.9f)
@@ -604,8 +605,8 @@ private fun AnimatedFarmHeroCard(
           modifier = Modifier
             .size(50.dp)
             .clip(CircleShape)
-            .background(Color.White)
-            .border(2.dp, VsrGoldAccent, CircleShape)
+            .background(Color(0xFFFFF9EF))
+            .border(2.dp, VsrAmberGold, CircleShape)
             .padding(1.5.dp),
           contentAlignment = Alignment.Center,
         ) {
@@ -618,8 +619,8 @@ private fun AnimatedFarmHeroCard(
         }
         Surface(
           shape = RoundedCornerShape(99.dp),
-          color = Color(0xE0081624),
-          border = BorderStroke(1.2.dp, VsrGoldAccent.copy(alpha = 0.85f)),
+          color = Color(0xE8153B50),
+          border = BorderStroke(1.2.dp, VsrAmberGold.copy(alpha = 0.85f)),
         ) {
           Text(
             text = "${VsrConstants.HERITAGE} • Kavali",
@@ -627,7 +628,7 @@ private fun AnimatedFarmHeroCard(
               fontWeight = FontWeight.Bold,
               fontStyle = FontStyle.Italic,
             ),
-            color = Color.White,
+            color = Color(0xFFFFF9EF),
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
           )
         }
@@ -637,7 +638,7 @@ private fun AnimatedFarmHeroCard(
           verticalAlignment = Alignment.CenterVertically,
           modifier = Modifier
             .clip(RoundedCornerShape(99.dp))
-            .background(Color(0xBB081624))
+            .background(Color(0xD0153B50))
             .padding(horizontal = 8.dp, vertical = 6.dp),
         ) {
           farmSlides.indices.forEach { idx ->
@@ -646,7 +647,7 @@ private fun AnimatedFarmHeroCard(
               modifier = Modifier
                 .size(width = if (selected) 16.dp else 6.dp, height = 6.dp)
                 .clip(CircleShape)
-                .background(if (selected) VsrGoldAccent else Color.White.copy(alpha = 0.45f)),
+                .background(if (selected) Color(0xFFD6E8A5) else Color(0xFFFFF9EF).copy(alpha = 0.5f)),
             )
           }
         }
@@ -657,18 +658,18 @@ private fun AnimatedFarmHeroCard(
           text = "Freshness Born on Our Farm",
           style = MaterialTheme.typography.headlineLarge.copy(
             fontWeight = FontWeight.Bold,
-            shadow = Shadow(color = Color.Black.copy(alpha = 0.75f), offset = Offset(0f, 2f), blurRadius = 6f),
+            shadow = Shadow(color = Color(0xFF0B1D28).copy(alpha = 0.8f), offset = Offset(0f, 2f), blurRadius = 6f),
           ),
-          color = Color.White,
+          color = Color(0xFFFFF9EF),
         )
         Text(
           text = "Buffalo milk, paneer, pure ghee & fresh curd delivered near Sai Baba Temple, Kavali.",
           style = MaterialTheme.typography.bodyMedium.copy(
             fontWeight = FontWeight.SemiBold,
             fontStyle = FontStyle.Italic,
-            shadow = Shadow(color = Color.Black.copy(alpha = 0.8f), offset = Offset(0f, 1.5f), blurRadius = 4f),
+            shadow = Shadow(color = Color(0xFF0B1D28).copy(alpha = 0.85f), offset = Offset(0f, 1.5f), blurRadius = 4f),
           ),
-          color = Color(0xFFFFFCF2),
+          color = Color(0xFFEAF3F4),
         )
         Spacer(modifier = Modifier.height(2.dp))
         FlowRow(
@@ -679,8 +680,8 @@ private fun AnimatedFarmHeroCard(
             onClick = onShopClick,
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-              containerColor = VsrGoldAccent,
-              contentColor = Color(0xFF141004),
+              containerColor = Color(0xFFD6E8A5),
+              contentColor = Color(0xFF153B50),
             ),
             modifier = Modifier
               .minimumInteractiveComponentSize()
@@ -694,10 +695,10 @@ private fun AnimatedFarmHeroCard(
           OutlinedButton(
             onClick = onExploreFarmClick,
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.5.dp, Color.White),
+            border = BorderStroke(1.5.dp, Color(0xFFFFF9EF)),
             colors = ButtonDefaults.outlinedButtonColors(
-              containerColor = Color(0x66071B10),
-              contentColor = Color.White,
+              containerColor = Color(0x99153B50),
+              contentColor = Color(0xFFFFF9EF),
             ),
             modifier = Modifier
               .minimumInteractiveComponentSize()
@@ -719,12 +720,13 @@ private fun SectionJumpChip(
   label: String,
   onClick: () -> Unit,
 ) {
+  val isDark = LocalVsrGlass.current.isDark
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(99.dp),
     color = LocalVsrGlass.current.glassFillStrong,
     border = BorderStroke(1.2.dp, LocalVsrGlass.current.glassBorder),
-    shadowElevation = 3.dp,
+    shadowElevation = if (isDark) 0.dp else 3.dp,
     modifier = Modifier.minimumInteractiveComponentSize(),
   ) {
     Text(

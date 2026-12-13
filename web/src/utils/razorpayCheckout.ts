@@ -99,7 +99,7 @@ export async function openRazorpayCheckout(
           orderNumber: options.orderNumber,
         },
         theme: {
-          color: '#0C1612',
+          color: '#153B50',
         },
         handler: (response: RazorpaySuccessPayload) => {
           finish({ status: 'SUCCESS', payload: response });

@@ -264,7 +264,7 @@ fun GlassCard(
         scaleY = scale
       }
       .shadow(
-        elevation = if (glass.isDark) 12.dp else 7.dp,
+        elevation = if (glass.isDark) 0.dp else 7.dp,
         shape = shape,
         ambientColor = glass.glassShadow,
         spotColor = glass.glassShadow,
@@ -297,7 +297,7 @@ fun VsrBrandHeader(
       modifier = Modifier
         .fillMaxWidth()
         .padding(horizontal = if (isNarrowPhone) 10.dp else 16.dp, vertical = 6.dp)
-        .shadow(elevation = 8.dp, shape = shape, ambientColor = glass.glassShadow, spotColor = glass.glassShadow)
+        .shadow(elevation = if (glass.isDark) 0.dp else 8.dp, shape = shape, ambientColor = glass.glassShadow, spotColor = glass.glassShadow)
         .clip(shape)
         .background(glass.glassFillStrong)
         .border(1.2.dp, Brush.verticalGradient(listOf(glass.glassHighlight, glass.glassBorder)), shape)
@@ -498,11 +498,11 @@ fun ProductShowcaseCard(
       Surface(
         shape = RoundedCornerShape(99.dp),
         color = if (product.isAvailable && product.stockQty > 0) {
-          Color(0xEB0B3B45)
+          Color(0xEB153B50)
         } else {
           Color(0xEBB3261E)
         },
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
+        border = BorderStroke(1.dp, Color(0xFFFFF9EF).copy(alpha = 0.65f)),
         modifier = Modifier
           .align(Alignment.TopStart)
           .padding(10.dp),
@@ -514,7 +514,7 @@ fun ProductShowcaseCard(
             "Sold Out"
           },
           style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-          color = Color.White,
+          color = Color(0xFFFFF9EF),
           modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
         )
       }
@@ -524,7 +524,7 @@ fun ProductShowcaseCard(
         shape = RoundedCornerShape(99.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-        shadowElevation = 4.dp,
+        shadowElevation = if (glass.isDark) 0.dp else 4.dp,
         modifier = Modifier
           .align(Alignment.BottomEnd)
           .padding(10.dp),
@@ -691,12 +691,13 @@ fun WhatsAppFloatingButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val isDark = LocalVsrGlass.current.isDark
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(99.dp),
     color = WhatsAppGreen,
-    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.65f)),
-    shadowElevation = 10.dp,
+    border = BorderStroke(1.5.dp, Color(0xFFEAE6D8).copy(alpha = 0.65f)),
+    shadowElevation = if (isDark) 0.dp else 10.dp,
     modifier = modifier
       .minimumInteractiveComponentSize()
       .testTag("floating_whatsapp_button"),
@@ -709,13 +710,13 @@ fun WhatsAppFloatingButton(
       Icon(
         imageVector = Icons.AutoMirrored.Filled.Chat,
         contentDescription = "WhatsApp CH. Harish",
-        tint = Color.White,
+        tint = Color(0xFFF7F5EE),
         modifier = Modifier.size(18.dp),
       )
       Text(
         text = "WhatsApp",
         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-        color = Color.White,
+        color = Color(0xFFF7F5EE),
       )
     }
   }

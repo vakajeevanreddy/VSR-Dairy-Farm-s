@@ -2,85 +2,100 @@
   --vsr-font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --vsr-font-serif: 'Playfair Display', Georgia, serif;
 
-  /* Brand Signature Palette — Forest Night & Gold (Dairy Farm Edition) */
-  --vsr-gold: #d4af5a;
-  --vsr-gold-bright: #e0be70;
-  --vsr-gold-deep: #b8913a;
-  --vsr-saffron: var(--vsr-gold);
-  --vsr-saffron-bright: var(--vsr-gold-bright);
-  --vsr-teal: #3ddc97;
-  --vsr-mint: #6be6b0;
-  --vsr-deep-teal: #16241e;
-  --vsr-emerald: #147a52;
-  --vsr-whatsapp: #1f9d55;
-  --vsr-parchment: #eae6d8;
-  --vsr-on-gold: #111111;
+  /* Organic Brand Palette — Arctic Blue + Milk White + Ice Blue + Soft Citrus + Butter */
+  --vsr-arctic: #153b50;
+  --vsr-arctic-hover: #1d4e69;
+  --vsr-milk: #fff9ef;
+  --vsr-ice: #eaf3f4;
+  --vsr-citrus: #d6e8a5;
+  --vsr-citrus-bright: #e3f0be;
+  --vsr-butter: #e9b968;
+  --vsr-butter-deep: #8d5c0d;
+  --vsr-saffron: var(--vsr-arctic);
+  --vsr-saffron-bright: var(--vsr-arctic-hover);
+  --vsr-gold: var(--vsr-butter);
+  --vsr-gold-bright: #f0ca86;
+  --vsr-rose: var(--vsr-citrus);
+  --vsr-rose-bright: var(--vsr-citrus-bright);
+  --vsr-teal: #216e39;
+  --vsr-mint: var(--vsr-citrus);
+  --vsr-deep-teal: var(--vsr-arctic);
+  --vsr-emerald: #216e39;
+  --vsr-whatsapp: #156a3f;
+  --vsr-parchment: #fff9ef;
+  --vsr-on-gold: #153b50;
 }
 
-/* Night Mode (Default — Palette 08: Forest Night 60%, Parchment 25%, Gold 10%, Pine 5%) */
-html.theme-night {
-  --bg-top: #0c1612;
-  --bg-mid: #0e1a15;
-  --bg-bottom: #0c1612;
-  --glass-fill: rgba(22, 36, 30, 0.96);
-  --glass-fill-strong: #192b23;
-  --glass-border: rgba(234, 230, 216, 0.18);
-  --glass-border-gold: rgba(212, 175, 90, 0.42);
-  --glass-highlight: rgba(234, 230, 216, 0.05);
-  --glass-shadow: rgba(0, 0, 0, 0);
-  --backdrop-scrim: rgba(12, 22, 18, 0.8);
-  --chip-bg: #1c2e26;
-  --input-bg: #101d18;
-  --text-primary: #eae6d8;
-  --text-muted: #b6b2a2;
-  --accent-primary: #d4af5a;
-  --accent-secondary: #3ddc97;
-  --accent-soft: rgba(212, 175, 90, 0.14);
-  --on-accent: #111111;
-  --status-success: #3ddc97;
-  --on-success: #111111;
-  --success-soft: rgba(61, 220, 151, 0.14);
-  --status-error: #f28b82;
-  --error-soft: rgba(242, 139, 130, 0.14);
-  --status-wishlist: #e57373;
-  --photo-scrim-bg: rgba(12, 22, 18, 0.82);
-  --photo-scrim-text: #eae6d8;
-  --photo-scrim-muted: #c8c3b3;
-  --photo-scrim-border: rgba(234, 230, 216, 0.24);
-  color-scheme: dark;
-}
-
-/* Day Mode (Warm Cream Parchment + Deep Forest Ink + Consistent Gold Accent) */
+/* Day Mode (Default — Milk White #FFF9EF Background, Ice Blue #EAF3F4 Secondary, Deep Arctic Blue #153B50 Primary, Soft Citrus #D6E8A5 Accent, Butter #E9B968 Highlight) */
 html.theme-day {
-  --bg-top: #f6f3ea;
-  --bg-mid: #f1ede0;
-  --bg-bottom: #ebe5d3;
-  --glass-fill: rgba(252, 251, 247, 0.92);
-  --glass-fill-strong: #fcfbf7;
-  --glass-border: rgba(22, 36, 30, 0.14);
-  --glass-border-gold: rgba(184, 145, 58, 0.42);
-  --glass-highlight: rgba(255, 255, 255, 0.9);
-  --glass-shadow: rgba(12, 22, 18, 0.08);
-  --backdrop-scrim: rgba(12, 22, 18, 0.56);
-  --chip-bg: #ebe6d7;
+  --bg-top: #fff9ef;
+  --bg-mid: #fdf5e7;
+  --bg-bottom: #f5eee0;
+  --glass-fill: rgba(255, 253, 249, 0.94);
+  --glass-fill-strong: #eaf3f4;
+  --glass-border: rgba(21, 59, 80, 0.14);
+  --glass-border-gold: rgba(233, 185, 104, 0.65);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --glass-shadow: rgba(21, 59, 80, 0.08);
+  --backdrop-scrim: rgba(21, 59, 80, 0.54);
+  --chip-bg: #eaf3f4;
   --input-bg: #ffffff;
-  --text-primary: #14201b;
-  --text-muted: #49574f;
-  --accent-primary: #8a6712;
-  --accent-secondary: #146c49;
-  --accent-soft: rgba(212, 175, 90, 0.2);
-  --on-accent: #111111;
-  --status-success: #147a52;
-  --on-success: #fcfbf7;
-  --success-soft: rgba(20, 122, 82, 0.12);
+  --text-primary: #153b50;
+  --text-muted: #456677;
+  --accent-primary: #153b50;
+  --accent-secondary: #8d5c0d;
+  --accent-soft: rgba(214, 232, 165, 0.56);
+  --gold-soft: rgba(233, 185, 104, 0.28);
+  --on-accent: #fff9ef;
+  --vsr-saffron: #153b50;
+  --vsr-saffron-bright: #1d4e69;
+  --status-success: #1f6d42;
+  --on-success: #fff9ef;
+  --success-soft: rgba(214, 232, 165, 0.55);
   --status-error: #b3261e;
-  --error-soft: rgba(179, 38, 30, 0.12);
-  --status-wishlist: #c62828;
-  --photo-scrim-bg: rgba(12, 22, 18, 0.8);
-  --photo-scrim-text: #eae6d8;
-  --photo-scrim-muted: #d2cebe;
-  --photo-scrim-border: rgba(234, 230, 216, 0.24);
+  --error-soft: rgba(179, 38, 30, 0.1);
+  --status-wishlist: #c77b10;
+  --photo-scrim-bg: rgba(21, 59, 80, 0.88);
+  --photo-scrim-text: #fff9ef;
+  --photo-scrim-muted: #eaf3f4;
+  --photo-scrim-border: rgba(234, 243, 244, 0.35);
   color-scheme: light;
+}
+
+/* Night Mode (Arctic Night Canvas #0B1D28 + Deep Arctic Blue Cards #153B50 + Milk White #FFF9EF Text + Soft Citrus #D6E8A5 Buttons + Butter #E9B968 Highlights) */
+html.theme-night {
+  --bg-top: #0b1d28;
+  --bg-mid: #0f2735;
+  --bg-bottom: #0b1d28;
+  --glass-fill: rgba(21, 59, 80, 0.95);
+  --glass-fill-strong: #1b4860;
+  --glass-border: rgba(234, 243, 244, 0.16);
+  --glass-border-gold: rgba(233, 185, 104, 0.52);
+  --glass-highlight: rgba(255, 249, 239, 0.08);
+  --glass-shadow: rgba(11, 29, 40, 0);
+  --backdrop-scrim: rgba(11, 29, 40, 0.82);
+  --chip-bg: #20526d;
+  --input-bg: #0f2836;
+  --text-primary: #fff9ef;
+  --text-muted: #c2dce0;
+  --accent-primary: #e9b968;
+  --accent-secondary: #d6e8a5;
+  --accent-soft: rgba(214, 232, 165, 0.18);
+  --gold-soft: rgba(233, 185, 104, 0.18);
+  --on-accent: #153b50;
+  --vsr-saffron: #d6e8a5;
+  --vsr-saffron-bright: #e3f0be;
+  --status-success: #d6e8a5;
+  --on-success: #153b50;
+  --success-soft: rgba(214, 232, 165, 0.16);
+  --status-error: #ff9c94;
+  --error-soft: rgba(255, 156, 148, 0.15);
+  --status-wishlist: #e9b968;
+  --photo-scrim-bg: rgba(11, 29, 40, 0.88);
+  --photo-scrim-text: #fff9ef;
+  --photo-scrim-muted: #eaf3f4;
+  --photo-scrim-border: rgba(234, 243, 244, 0.26);
+  color-scheme: dark;
 }
 
 *,
@@ -97,7 +112,7 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(165deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bottom) 100%);
+  background: linear-gradient(165deg, var(--bg-top) 0%, var(--bg-mid) 54%, var(--bg-bottom) 100%);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -111,7 +126,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2.5px solid var(--vsr-gold);
+  outline: 2.5px solid var(--vsr-saffron);
   outline-offset: 2px;
 }
 
@@ -133,16 +148,16 @@ textarea:focus-visible,
   height: 9px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(22, 36, 30, 0.18);
+  background: rgba(21, 59, 80, 0.08);
 }
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--vsr-gold), var(--vsr-gold-deep));
+  background: linear-gradient(180deg, var(--vsr-arctic), var(--vsr-butter));
   border-radius: 99px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--vsr-gold-bright), var(--vsr-gold));
+  background: linear-gradient(180deg, var(--vsr-arctic-hover), var(--vsr-citrus));
 }
 
 .vsr-app-shell {
@@ -152,7 +167,7 @@ textarea:focus-visible,
   flex-direction: column;
 }
 
-/* Subtle ambient depth glows (softened so 60% Forest Night background stays clean & calm) */
+/* Soft Ice Blue + Soft Citrus + Warm Butter organic ambient halos */
 .vsr-orb-layer {
   position: fixed;
   inset: 0;
@@ -164,34 +179,38 @@ textarea:focus-visible,
 .vsr-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(96px);
-  opacity: 0.16;
+  filter: blur(92px);
+  opacity: 0.42;
   animation: orbDrift 18s ease-in-out infinite alternate;
 }
 
+html.theme-night .vsr-orb {
+  opacity: 0.24;
+}
+
 .vsr-orb-1 {
-  width: 420px;
-  height: 420px;
+  width: 440px;
+  height: 440px;
   top: -110px;
   left: -90px;
-  background: radial-gradient(circle, rgba(22, 64, 48, 0.72), transparent 70%);
+  background: radial-gradient(circle, rgba(182, 222, 226, 0.65), transparent 70%);
 }
 
 .vsr-orb-2 {
-  width: 360px;
-  height: 360px;
-  top: 38%;
+  width: 390px;
+  height: 390px;
+  top: 34%;
   right: -100px;
-  background: radial-gradient(circle, rgba(212, 175, 90, 0.28), transparent 70%);
+  background: radial-gradient(circle, rgba(214, 232, 165, 0.6), transparent 70%);
   animation-delay: -6s;
 }
 
 .vsr-orb-3 {
-  width: 340px;
-  height: 340px;
+  width: 350px;
+  height: 350px;
   bottom: -90px;
   left: 25%;
-  background: radial-gradient(circle, rgba(61, 220, 151, 0.18), transparent 70%);
+  background: radial-gradient(circle, rgba(233, 185, 104, 0.36), transparent 70%);
   animation-delay: -11s;
 }
 
@@ -213,7 +232,7 @@ textarea:focus-visible,
   padding: 16px 16px 104px;
 }
 
-/* Depth via lighter Pine (#16241E) surface & fine border rather than heavy dark shadows */
+/* Crisp organic Milk White & Ice Blue surfaces */
 .vsr-glass-card {
   background: var(--glass-fill);
   backdrop-filter: blur(14px);
@@ -223,6 +242,10 @@ textarea:focus-visible,
   border-radius: 22px;
   padding: 20px;
   transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+html.theme-night .vsr-glass-card {
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
 }
 
 .vsr-glass-card-strong {
@@ -266,13 +289,13 @@ textarea:focus-visible,
 }
 
 .vsr-btn-primary {
-  background: var(--vsr-gold);
+  background: var(--vsr-saffron);
   color: var(--on-accent);
-  border-color: rgba(212, 175, 90, 0.55);
+  border-color: var(--glass-border);
 }
 
 .vsr-btn-primary:hover:not(:disabled) {
-  background: var(--vsr-gold-bright);
+  background: var(--vsr-saffron-bright);
 }
 
 .vsr-btn-secondary {
@@ -282,13 +305,13 @@ textarea:focus-visible,
 }
 
 .vsr-btn-secondary:hover:not(:disabled) {
-  border-color: var(--glass-border-gold);
+  border-color: var(--vsr-saffron);
 }
 
 .vsr-btn-whatsapp {
   background: var(--vsr-whatsapp);
-  color: #fcfbf7;
-  border-color: rgba(234, 230, 216, 0.24);
+  color: #fff9ef;
+  border-color: rgba(234, 243, 244, 0.3);
 }
 
 .vsr-btn-whatsapp:hover:not(:disabled) {
@@ -325,7 +348,7 @@ textarea:focus-visible,
 .vsr-input:focus,
 .vsr-select:focus,
 .vsr-textarea:focus {
-  border-color: var(--vsr-gold);
+  border-color: var(--vsr-saffron);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
@@ -410,9 +433,9 @@ textarea:focus-visible,
   border-radius: 12px;
   background: linear-gradient(
     90deg,
-    rgba(234, 230, 216, 0.08) 25%,
-    rgba(212, 175, 90, 0.18) 50%,
-    rgba(234, 230, 216, 0.08) 75%
+    rgba(234, 243, 244, 0.45) 25%,
+    rgba(214, 232, 165, 0.48) 50%,
+    rgba(233, 185, 104, 0.3) 75%
   );
   background-size: 220% 100%;
   animation: vsrShimmer 1.4s ease-in-out infinite;

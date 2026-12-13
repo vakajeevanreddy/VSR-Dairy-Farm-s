@@ -190,7 +190,7 @@ fun AnimatedLazyListScrollbar(
             shape = RoundedCornerShape(99.dp),
             color = glass.glassFillStrong,
             border = BorderStroke(1.dp, glass.glassBorder),
-            shadowElevation = 6.dp,
+            shadowElevation = if (glass.isDark) 0.dp else 6.dp,
           ) {
             Text(
               text = "${(animatedProgress * 100f).roundToInt()}%",

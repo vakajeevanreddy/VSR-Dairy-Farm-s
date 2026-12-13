@@ -385,7 +385,11 @@ fun TrackAndInvoiceScreen(
                   Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = null,
-                    tint = if (completed) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (completed) {
+                      if (glass.isDark) Color(0xFF111111) else Color(0xFFF7F5EE)
+                    } else {
+                      MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     modifier = Modifier.size(16.dp),
                   )
                 }
@@ -516,7 +520,7 @@ fun TrackAndInvoiceScreen(
             }
             Button(
               onClick = { ExternalIntents.openWhatsAppForOrder(context, order) },
-              colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color.White),
+              colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color(0xFFF7F5EE)),
               modifier = Modifier.weight(1f).minimumInteractiveComponentSize(),
             ) {
               Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -887,7 +891,7 @@ private fun RiderConsoleCard(
         onClick = { onAdvanceStatus(order, OrderStatus.DELIVERED) },
         colors = ButtonDefaults.buttonColors(
           containerColor = glass.successColor,
-          contentColor = Color.White,
+          contentColor = if (glass.isDark) Color(0xFF111111) else Color(0xFFF7F5EE),
         ),
         modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("rider_mark_delivered_button"),
       ) {
@@ -984,14 +988,14 @@ private fun DeliveredThankYouCard(
       }
       Button(
         onClick = { ExternalIntents.sendDeliveryThankYouToCustomerWhatsApp(context, order) },
-        colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color(0xFFF7F5EE)),
         modifier = Modifier.weight(1f).minimumInteractiveComponentSize(),
       ) {
         Text("WA Customer")
       }
       Button(
         onClick = { ExternalIntents.sendDeliveryAlertToOwnerWhatsApp(context, order) },
-        colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color(0xFFF7F5EE)),
         modifier = Modifier.weight(1f).minimumInteractiveComponentSize(),
       ) {
         Text("WA Harish")
@@ -1177,7 +1181,7 @@ fun BrandedInvoiceBottomSheet(
             }
             Button(
               onClick = { ExternalIntents.openWhatsAppForOrder(context, order) },
-              colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color.White),
+              colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color(0xFFF7F5EE)),
               modifier = Modifier.weight(1f).minimumInteractiveComponentSize(),
             ) {
               Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))

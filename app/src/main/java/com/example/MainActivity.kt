@@ -421,7 +421,7 @@ private fun VsrGlassBottomBar(
     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     color = glass.glassFillStrong,
     border = BorderStroke(1.dp, glass.glassBorder),
-    shadowElevation = 10.dp,
+    shadowElevation = if (glass.isDark) 0.dp else 10.dp,
     modifier = Modifier.fillMaxWidth(),
   ) {
     NavigationBar(

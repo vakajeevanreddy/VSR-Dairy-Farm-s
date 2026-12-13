@@ -38,8 +38,8 @@ class SessionPreferences(private val context: Context) {
 
   val themeModeFlow: Flow<ThemeMode> =
     context.vsrDataStore.data.map { prefs ->
-      val raw = prefs[Keys.THEME_MODE] ?: ThemeMode.NIGHT.name
-      ThemeMode.entries.firstOrNull { it.name == raw } ?: ThemeMode.NIGHT
+      val raw = prefs[Keys.THEME_MODE] ?: ThemeMode.DAY.name
+      ThemeMode.entries.firstOrNull { it.name == raw } ?: ThemeMode.DAY
     }
 
   val customerSessionFlow: Flow<CustomerSession> =

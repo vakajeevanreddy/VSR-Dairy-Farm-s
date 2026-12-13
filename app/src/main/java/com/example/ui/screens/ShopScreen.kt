@@ -420,7 +420,7 @@ fun ProductDetailBottomSheet(
                 "Hello ${VsrConstants.OWNER_NAME}, I want to enquire about ${product.name} (${product.labelFor(selectedVariant)} - ₹$unitPrice).",
               )
             },
-            colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color(0xFFF7F5EE)),
             modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize(),
           ) {
             Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))

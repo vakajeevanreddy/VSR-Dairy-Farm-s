@@ -62,7 +62,7 @@ const STORAGE_KEYS = {
   REFUNDS: 'vsr_web_refunds_v1',
   NOTIFICATIONS: 'vsr_web_notifications_v1',
   ENQUIRIES: 'vsr_web_enquiries_v1',
-  THEME: 'vsr_web_theme_v1',
+  THEME: 'vsr_web_theme_v2',
   RIDER: 'vsr_web_rider_v1',
   FALLBACK_ADMIN_SALT: 'vsr_web_admin_meta_v1',
 };
@@ -302,7 +302,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const otpRequestSeqRef = React.useRef<number>(0);
 
   const [themeMode, setThemeMode] = useState<ThemeMode>(() =>
-    readJson<ThemeMode>(STORAGE_KEYS.THEME, 'NIGHT'),
+    readJson<ThemeMode>(STORAGE_KEYS.THEME, 'DAY'),
   );
   const [hourNow, setHourNow] = useState(() => new Date().getHours());
 
