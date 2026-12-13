@@ -148,7 +148,7 @@ export const ProductDetailPage: React.FC = () => {
           aria-pressed={inWishlist}
           className="vsr-btn vsr-btn-secondary"
         >
-          <Heart size={16} color={inWishlist ? '#ff5a5f' : undefined} fill={inWishlist ? '#ff5a5f' : 'none'} />
+          <Heart size={16} color={inWishlist ? 'var(--status-wishlist)' : undefined} fill={inWishlist ? 'var(--status-wishlist)' : 'none'} />
           {inWishlist ? 'Saved in Wishlist' : 'Save to Wishlist'}
         </button>
       </div>
@@ -178,8 +178,8 @@ export const ProductDetailPage: React.FC = () => {
                   left: 10,
                   padding: '6px 12px',
                   borderRadius: 999,
-                  background: 'rgba(8, 16, 30, 0.82)',
-                  color: '#fff',
+                  background: 'var(--photo-scrim-bg)',
+                  color: 'var(--photo-scrim-text)',
                   fontSize: '0.8rem',
                   fontWeight: 700,
                 }}
@@ -281,7 +281,7 @@ export const ProductDetailPage: React.FC = () => {
                       className="vsr-btn"
                       style={{
                         background: active ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                        color: active ? '#fff' : 'var(--text-primary)',
+                        color: active ? 'var(--on-accent)' : 'var(--text-primary)',
                         borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                       }}
                     >

@@ -2,55 +2,84 @@
   --vsr-font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --vsr-font-serif: 'Playfair Display', Georgia, serif;
 
-  /* Brand Signature Colors */
-  --vsr-saffron: #f97316;
-  --vsr-saffron-bright: #ff8a2b;
-  --vsr-teal: #14b8a6;
-  --vsr-mint: #2dd4bf;
-  --vsr-deep-teal: #0b3b45;
-  --vsr-emerald: #0d4a3f;
-  --vsr-whatsapp: #1daa54;
+  /* Brand Signature Palette — Forest Night & Gold (Dairy Farm Edition) */
+  --vsr-gold: #d4af5a;
+  --vsr-gold-bright: #e0be70;
+  --vsr-gold-deep: #b8913a;
+  --vsr-saffron: var(--vsr-gold);
+  --vsr-saffron-bright: var(--vsr-gold-bright);
+  --vsr-teal: #3ddc97;
+  --vsr-mint: #6be6b0;
+  --vsr-deep-teal: #16241e;
+  --vsr-emerald: #147a52;
+  --vsr-whatsapp: #1f9d55;
+  --vsr-parchment: #eae6d8;
+  --vsr-on-gold: #111111;
 }
 
-/* Night Mode (Default Midnight Navy + Emerald Teal) */
+/* Night Mode (Default — Palette 08: Forest Night 60%, Parchment 25%, Gold 10%, Pine 5%) */
 html.theme-night {
-  --bg-top: #08101e;
-  --bg-mid: #0a1f2c;
-  --bg-bottom: #0d2b36;
-  --glass-fill: rgba(12, 30, 44, 0.86);
-  --glass-fill-strong: rgba(15, 36, 52, 0.94);
-  --glass-border: rgba(45, 212, 191, 0.36);
-  --glass-highlight: rgba(249, 115, 22, 0.34);
-  --glass-shadow: rgba(0, 0, 0, 0.52);
-  --chip-bg: rgba(19, 44, 61, 0.9);
-  --input-bg: rgba(10, 24, 36, 0.92);
-  --text-primary: #ffffff;
-  --text-muted: #cbd5e1;
-  --accent-primary: #ff8a2b;
-  --accent-secondary: #2dd4bf;
-  --status-success: #2dd4bf;
-  --status-error: #ffb4ab;
+  --bg-top: #0c1612;
+  --bg-mid: #0e1a15;
+  --bg-bottom: #0c1612;
+  --glass-fill: rgba(22, 36, 30, 0.96);
+  --glass-fill-strong: #192b23;
+  --glass-border: rgba(234, 230, 216, 0.18);
+  --glass-border-gold: rgba(212, 175, 90, 0.42);
+  --glass-highlight: rgba(234, 230, 216, 0.05);
+  --glass-shadow: rgba(0, 0, 0, 0);
+  --backdrop-scrim: rgba(12, 22, 18, 0.8);
+  --chip-bg: #1c2e26;
+  --input-bg: #101d18;
+  --text-primary: #eae6d8;
+  --text-muted: #b6b2a2;
+  --accent-primary: #d4af5a;
+  --accent-secondary: #3ddc97;
+  --accent-soft: rgba(212, 175, 90, 0.14);
+  --on-accent: #111111;
+  --status-success: #3ddc97;
+  --on-success: #111111;
+  --success-soft: rgba(61, 220, 151, 0.14);
+  --status-error: #f28b82;
+  --error-soft: rgba(242, 139, 130, 0.14);
+  --status-wishlist: #e57373;
+  --photo-scrim-bg: rgba(12, 22, 18, 0.82);
+  --photo-scrim-text: #eae6d8;
+  --photo-scrim-muted: #c8c3b3;
+  --photo-scrim-border: rgba(234, 230, 216, 0.24);
   color-scheme: dark;
 }
 
-/* Day Mode (Crisp Frosted Pearl + Deep Teal + Saffron) */
+/* Day Mode (Warm Cream Parchment + Deep Forest Ink + Consistent Gold Accent) */
 html.theme-day {
-  --bg-top: #eaf4f6;
-  --bg-mid: #f1f6f9;
-  --bg-bottom: #fdf5ee;
-  --glass-fill: rgba(255, 255, 255, 0.86);
-  --glass-fill-strong: rgba(255, 255, 255, 0.96);
-  --glass-border: rgba(11, 59, 69, 0.22);
-  --glass-highlight: rgba(255, 255, 255, 0.95);
-  --glass-shadow: rgba(8, 16, 30, 0.12);
-  --chip-bg: rgba(232, 244, 246, 0.92);
-  --input-bg: rgba(255, 255, 255, 0.96);
-  --text-primary: #091424;
-  --text-muted: #33475b;
-  --accent-primary: #e05d09;
-  --accent-secondary: #0b3b45;
-  --status-success: #0d7a68;
+  --bg-top: #f6f3ea;
+  --bg-mid: #f1ede0;
+  --bg-bottom: #ebe5d3;
+  --glass-fill: rgba(252, 251, 247, 0.92);
+  --glass-fill-strong: #fcfbf7;
+  --glass-border: rgba(22, 36, 30, 0.14);
+  --glass-border-gold: rgba(184, 145, 58, 0.42);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --glass-shadow: rgba(12, 22, 18, 0.08);
+  --backdrop-scrim: rgba(12, 22, 18, 0.56);
+  --chip-bg: #ebe6d7;
+  --input-bg: #ffffff;
+  --text-primary: #14201b;
+  --text-muted: #49574f;
+  --accent-primary: #8a6712;
+  --accent-secondary: #146c49;
+  --accent-soft: rgba(212, 175, 90, 0.2);
+  --on-accent: #111111;
+  --status-success: #147a52;
+  --on-success: #fcfbf7;
+  --success-soft: rgba(20, 122, 82, 0.12);
   --status-error: #b3261e;
+  --error-soft: rgba(179, 38, 30, 0.12);
+  --status-wishlist: #c62828;
+  --photo-scrim-bg: rgba(12, 22, 18, 0.8);
+  --photo-scrim-text: #eae6d8;
+  --photo-scrim-muted: #d2cebe;
+  --photo-scrim-border: rgba(234, 230, 216, 0.24);
   color-scheme: light;
 }
 
@@ -82,7 +111,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2.5px solid var(--accent-primary);
+  outline: 2.5px solid var(--vsr-gold);
   outline-offset: 2px;
 }
 
@@ -98,22 +127,22 @@ textarea:focus-visible,
   border: 0;
 }
 
-/* Custom Animated Scrollbar */
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 9px;
   height: 9px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(11, 59, 69, 0.14);
+  background: rgba(22, 36, 30, 0.18);
 }
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--vsr-saffron), var(--vsr-teal));
+  background: linear-gradient(180deg, var(--vsr-gold), var(--vsr-gold-deep));
   border-radius: 99px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--vsr-saffron-bright), var(--vsr-mint));
+  background: linear-gradient(180deg, var(--vsr-gold-bright), var(--vsr-gold));
 }
 
 .vsr-app-shell {
@@ -123,7 +152,7 @@ textarea:focus-visible,
   flex-direction: column;
 }
 
-/* Ambient drifting glass orbs */
+/* Subtle ambient depth glows (softened so 60% Forest Night background stays clean & calm) */
 .vsr-orb-layer {
   position: fixed;
   inset: 0;
@@ -135,35 +164,35 @@ textarea:focus-visible,
 .vsr-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(78px);
-  opacity: 0.42;
-  animation: orbDrift 14s ease-in-out infinite alternate;
+  filter: blur(96px);
+  opacity: 0.16;
+  animation: orbDrift 18s ease-in-out infinite alternate;
 }
 
 .vsr-orb-1 {
   width: 420px;
   height: 420px;
-  top: -90px;
-  left: -80px;
-  background: radial-gradient(circle, rgba(20, 184, 166, 0.55), transparent 70%);
+  top: -110px;
+  left: -90px;
+  background: radial-gradient(circle, rgba(22, 64, 48, 0.72), transparent 70%);
 }
 
 .vsr-orb-2 {
-  width: 380px;
-  height: 380px;
+  width: 360px;
+  height: 360px;
   top: 38%;
-  right: -90px;
-  background: radial-gradient(circle, rgba(249, 115, 22, 0.48), transparent 70%);
-  animation-delay: -5s;
+  right: -100px;
+  background: radial-gradient(circle, rgba(212, 175, 90, 0.28), transparent 70%);
+  animation-delay: -6s;
 }
 
 .vsr-orb-3 {
   width: 340px;
   height: 340px;
-  bottom: -80px;
+  bottom: -90px;
   left: 25%;
-  background: radial-gradient(circle, rgba(45, 212, 191, 0.36), transparent 70%);
-  animation-delay: -9s;
+  background: radial-gradient(circle, rgba(61, 220, 151, 0.18), transparent 70%);
+  animation-delay: -11s;
 }
 
 @keyframes orbDrift {
@@ -171,7 +200,7 @@ textarea:focus-visible,
     transform: translate(0, 0) scale(1);
   }
   100% {
-    transform: translate(42px, 28px) scale(1.1);
+    transform: translate(36px, 22px) scale(1.08);
   }
 }
 
@@ -184,15 +213,16 @@ textarea:focus-visible,
   padding: 16px 16px 104px;
 }
 
+/* Depth via lighter Pine (#16241E) surface & fine border rather than heavy dark shadows */
 .vsr-glass-card {
   background: var(--glass-fill);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--glass-border);
-  box-shadow: 0 12px 32px var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
+  box-shadow: 0 10px 28px var(--glass-shadow), inset 0 1px 0 var(--glass-highlight);
   border-radius: 22px;
   padding: 20px;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .vsr-glass-card-strong {
@@ -201,7 +231,7 @@ textarea:focus-visible,
 
 .vsr-glass-card-hover:hover {
   transform: translateY(-2px);
-  border-color: var(--accent-primary);
+  border-color: var(--glass-border-gold);
 }
 
 .vsr-serif-italic {
@@ -236,13 +266,13 @@ textarea:focus-visible,
 }
 
 .vsr-btn-primary {
-  background: linear-gradient(135deg, var(--vsr-saffron), #ea580c);
-  color: #ffffff;
-  box-shadow: 0 6px 18px rgba(249, 115, 22, 0.32);
+  background: var(--vsr-gold);
+  color: var(--on-accent);
+  border-color: rgba(212, 175, 90, 0.55);
 }
 
 .vsr-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: var(--vsr-gold-bright);
 }
 
 .vsr-btn-secondary {
@@ -252,22 +282,26 @@ textarea:focus-visible,
 }
 
 .vsr-btn-secondary:hover:not(:disabled) {
-  border-color: var(--accent-primary);
+  border-color: var(--glass-border-gold);
 }
 
 .vsr-btn-whatsapp {
   background: var(--vsr-whatsapp);
-  color: #ffffff;
-  box-shadow: 0 6px 16px rgba(29, 170, 84, 0.28);
+  color: #fcfbf7;
+  border-color: rgba(234, 230, 216, 0.24);
+}
+
+.vsr-btn-whatsapp:hover:not(:disabled) {
+  filter: brightness(1.06);
 }
 
 .vsr-btn-success {
-  background: linear-gradient(135deg, #0d9488, #0f766e);
-  color: #ffffff;
+  background: var(--status-success);
+  color: var(--on-success);
 }
 
 .vsr-btn-danger {
-  background: rgba(179, 38, 30, 0.16);
+  background: var(--error-soft);
   color: var(--status-error);
   border-color: var(--status-error);
 }
@@ -291,8 +325,8 @@ textarea:focus-visible,
 .vsr-input:focus,
 .vsr-select:focus,
 .vsr-textarea:focus {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.18);
+  border-color: var(--vsr-gold);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .vsr-label {
@@ -376,9 +410,9 @@ textarea:focus-visible,
   border-radius: 12px;
   background: linear-gradient(
     90deg,
-    rgba(148, 163, 184, 0.14) 25%,
-    rgba(45, 212, 191, 0.22) 50%,
-    rgba(148, 163, 184, 0.14) 75%
+    rgba(234, 230, 216, 0.08) 25%,
+    rgba(212, 175, 90, 0.18) 50%,
+    rgba(234, 230, 216, 0.08) 75%
   );
   background-size: 220% 100%;
   animation: vsrShimmer 1.4s ease-in-out infinite;
@@ -507,7 +541,7 @@ textarea:focus-visible,
   gap: 10px;
   padding: 12px 16px;
   border-top: 1px solid var(--glass-border);
-  background: rgba(8, 16, 30, 0.14);
+  background: var(--input-bg);
 }
 
 @media (max-width: 760px) {

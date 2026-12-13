@@ -31,7 +31,7 @@ export const DeliveredAlertModal: React.FC = () => {
         position: 'fixed',
         inset: 0,
         zIndex: 65,
-        background: 'rgba(4, 10, 18, 0.72)',
+        background: 'var(--backdrop-scrim)',
         backdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',

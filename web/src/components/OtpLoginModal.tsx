@@ -64,7 +64,7 @@ export const OtpLoginModal: React.FC = () => {
         position: 'fixed',
         inset: 0,
         zIndex: 65,
-        background: 'rgba(4, 10, 18, 0.72)',
+        background: 'var(--backdrop-scrim)',
         backdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
@@ -94,7 +94,7 @@ export const OtpLoginModal: React.FC = () => {
                 width: 44,
                 height: 44,
                 borderRadius: '50%',
-                background: '#fff',
+                background: 'var(--vsr-parchment)',
                 border: '2px solid var(--vsr-saffron)',
                 objectFit: 'contain',
               }}
@@ -161,7 +161,7 @@ export const OtpLoginModal: React.FC = () => {
                 style={{
                   padding: 12,
                   borderRadius: 14,
-                  background: 'rgba(249, 115, 22, 0.14)',
+                  background: 'var(--accent-soft)',
                   border: '1px solid var(--vsr-saffron)',
                   fontSize: '0.82rem',
                   display: 'flex',
@@ -278,8 +278,8 @@ export const OtpLoginModal: React.FC = () => {
                     padding: 14,
                     borderRadius: 16,
                     background: isLiveDelivered
-                      ? 'rgba(45, 212, 191, 0.14)'
-                      : 'rgba(249, 115, 22, 0.14)',
+                      ? 'var(--success-soft)'
+                      : 'var(--accent-soft)',
                     border: isLiveDelivered
                       ? '1px solid var(--status-success)'
                       : '1px solid var(--vsr-saffron)',
@@ -324,7 +324,7 @@ export const OtpLoginModal: React.FC = () => {
                       style={{
                         padding: 10,
                         borderRadius: 12,
-                        background: 'rgba(0, 0, 0, 0.18)',
+                        background: 'var(--input-bg)',
                         display: 'grid',
                         gap: 8,
                       }}

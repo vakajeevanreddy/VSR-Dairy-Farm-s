@@ -38,7 +38,7 @@ export const InvoiceModal: React.FC = () => {
         position: 'fixed',
         inset: 0,
         zIndex: 60,
-        background: 'rgba(4, 10, 18, 0.72)',
+        background: 'var(--backdrop-scrim)',
         backdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
@@ -68,7 +68,7 @@ export const InvoiceModal: React.FC = () => {
                 width: 52,
                 height: 52,
                 borderRadius: '50%',
-                background: '#fff',
+                background: 'var(--vsr-parchment)',
                 border: '2px solid var(--vsr-saffron)',
                 objectFit: 'contain',
               }}

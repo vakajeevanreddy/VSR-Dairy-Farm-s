@@ -65,13 +65,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               borderRadius: 999,
               fontSize: '0.74rem',
               fontWeight: 800,
-              color: '#fff',
+              color: 'var(--photo-scrim-text)',
               background: !inStock
-                ? 'rgba(179, 38, 30, 0.92)'
+                ? 'rgba(148, 36, 30, 0.9)'
                 : isLowStock
-                ? 'rgba(180, 83, 9, 0.92)'
-                : 'rgba(11, 59, 69, 0.92)',
-              border: '1px solid rgba(255,255,255,0.45)',
+                ? 'rgba(146, 98, 22, 0.92)'
+                : 'rgba(12, 22, 18, 0.86)',
+              border: '1px solid var(--photo-scrim-border)',
             }}
           >
             {!inStock
@@ -91,8 +91,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               fontWeight: 800,
               color: 'var(--accent-primary)',
               background: 'var(--glass-fill-strong)',
-              border: '1px solid var(--vsr-saffron)',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+              border: '1px solid var(--glass-border-gold)',
             }}
           >
             ₹{currentPrice} / {currentLabel}
@@ -111,16 +110,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             width: 38,
             height: 38,
             borderRadius: '50%',
-            border: '1px solid rgba(255,255,255,0.55)',
-            background: 'rgba(8, 16, 30, 0.72)',
-            color: inWishlist ? '#ff5a5f' : '#ffffff',
+            border: '1px solid var(--photo-scrim-border)',
+            background: 'var(--photo-scrim-bg)',
+            color: inWishlist ? 'var(--status-wishlist)' : 'var(--photo-scrim-text)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
           }}
         >
-          <Heart size={17} fill={inWishlist ? '#ff5a5f' : 'none'} />
+          <Heart size={17} fill={inWishlist ? 'var(--status-wishlist)' : 'none'} />
         </button>
       </div>
 
@@ -185,7 +184,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                 fontSize: '0.82rem',
                 borderRadius: 12,
                 background: active ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                color: active ? '#ffffff' : 'var(--text-primary)',
+                color: active ? 'var(--on-accent)' : 'var(--text-primary)',
                 borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
               }}
             >

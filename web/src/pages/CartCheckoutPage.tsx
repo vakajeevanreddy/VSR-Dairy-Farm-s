@@ -305,7 +305,7 @@ export const CartCheckoutPage: React.FC = () => {
                       padding: '6px 12px',
                       fontSize: '0.8rem',
                       borderRadius: 12,
-                      background: isSelected ? 'rgba(249, 115, 22, 0.16)' : 'var(--chip-bg)',
+                      background: isSelected ? 'var(--accent-soft)' : 'var(--chip-bg)',
                       borderColor: isSelected ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                       color: 'var(--text-primary)',
                     }}
@@ -353,7 +353,7 @@ export const CartCheckoutPage: React.FC = () => {
                     fontSize: '0.78rem',
                     borderRadius: 999,
                     background: selected ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                    color: selected ? '#fff' : 'var(--text-primary)',
+                    color: selected ? 'var(--on-accent)' : 'var(--text-primary)',
                     borderColor: selected ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                   }}
                 >
@@ -484,7 +484,7 @@ export const CartCheckoutPage: React.FC = () => {
                       fontSize: '0.76rem',
                       borderRadius: 999,
                       background: addressLabel === lbl ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                      color: addressLabel === lbl ? '#fff' : 'var(--text-primary)',
+                      color: addressLabel === lbl ? 'var(--on-accent)' : 'var(--text-primary)',
                     }}
                   >
                     {lbl}
@@ -530,7 +530,7 @@ export const CartCheckoutPage: React.FC = () => {
                   padding: 12,
                   borderRadius: 14,
                   cursor: 'pointer',
-                  background: active ? 'rgba(249, 115, 22, 0.14)' : 'var(--chip-bg)',
+                  background: active ? 'var(--accent-soft)' : 'var(--chip-bg)',
                   border: active ? '1.5px solid var(--vsr-saffron)' : '1px solid var(--glass-border)',
                 }}
               >

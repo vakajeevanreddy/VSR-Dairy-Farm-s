@@ -20,7 +20,7 @@ export const WhatsAppFab: React.FC = () => {
         zIndex: 42,
         borderRadius: 999,
         padding: '12px 18px',
-        border: '1.5px solid rgba(255,255,255,0.65)',
+        border: '1.5px solid rgba(234, 230, 216, 0.45)',
       }}
       aria-label={`WhatsApp ${VSR_CONSTANTS.OWNER_NAME}`}
     >

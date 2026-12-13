@@ -42,7 +42,7 @@ export const CartDrawer: React.FC = () => {
         position: 'fixed',
         inset: 0,
         zIndex: 62,
-        background: 'rgba(4, 10, 18, 0.68)',
+        background: 'var(--backdrop-scrim)',
         backdropFilter: 'blur(6px)',
         display: 'flex',
         justifyContent: 'flex-end',

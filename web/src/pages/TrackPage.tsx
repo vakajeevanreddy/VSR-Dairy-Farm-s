@@ -326,7 +326,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
               className="vsr-btn"
               style={{
                 background: isRiderModeEnabled ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                color: isRiderModeEnabled ? '#fff' : 'var(--text-primary)',
+                color: isRiderModeEnabled ? 'var(--on-accent)' : 'var(--text-primary)',
                 borderColor: isRiderModeEnabled ? 'var(--vsr-saffron)' : 'var(--glass-border)',
               }}
             >
@@ -340,7 +340,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
             style={{
               padding: 12,
               borderRadius: 14,
-              background: 'rgba(249, 115, 22, 0.14)',
+              background: 'var(--accent-soft)',
               border: '1px solid var(--vsr-saffron)',
               display: 'flex',
               alignItems: 'center',
@@ -396,7 +396,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
                   borderRadius: 999,
                   fontSize: '0.82rem',
                   background: active ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                  color: active ? '#fff' : 'var(--text-primary)',
+                  color: active ? 'var(--on-accent)' : 'var(--text-primary)',
                   borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                 }}
               >
@@ -481,7 +481,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
             y1="34"
             x2="572"
             y2="34"
-            stroke="rgba(148, 163, 184, 0.35)"
+            stroke="var(--glass-border)"
             strokeWidth="7"
             strokeDasharray="10 8"
             strokeLinecap="round"
@@ -496,7 +496,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
             strokeLinecap="round"
           />
           <circle cx="28" cy="34" r="9" fill="var(--status-success)" />
-          <circle cx="572" cy="34" r="9" fill={isDelivered ? 'var(--status-success)' : 'rgba(148, 163, 184, 0.5)'} />
+          <circle cx="572" cy="34" r="9" fill={isDelivered ? 'var(--status-success)' : 'var(--glass-border)'} />
           {!isDelivered && !isCancelled && (
             <circle cx={activeX} cy="34" r="16" fill="var(--vsr-saffron)" className="vsr-rider-pulse" />
           )}
@@ -506,7 +506,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
             r="11"
             fill={isDelivered ? 'var(--status-success)' : isCancelled ? 'var(--status-error)' : 'var(--vsr-saffron)'}
           />
-          <circle cx={activeX} cy="34" r="4.5" fill="#ffffff" />
+          <circle cx={activeX} cy="34" r="4.5" fill="var(--on-accent)" />
         </svg>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 700 }}>
@@ -578,7 +578,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
               style={{
                 padding: 14,
                 borderRadius: 14,
-                background: 'rgba(45, 212, 191, 0.14)',
+                background: 'var(--success-soft)',
                 border: '1px solid var(--status-success)',
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -606,7 +606,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
               style={{
                 padding: 14,
                 borderRadius: 14,
-                background: 'rgba(249, 115, 22, 0.14)',
+                background: 'var(--accent-soft)',
                 border: '1px solid var(--vsr-saffron)',
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -662,7 +662,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
                   style={{
                     padding: 10,
                     borderRadius: 12,
-                    background: 'rgba(179, 38, 30, 0.14)',
+                    background: 'var(--error-soft)',
                     border: '1px solid var(--status-error)',
                     color: 'var(--status-error)',
                     fontSize: '0.84rem',
@@ -825,7 +825,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
               style={{
                 padding: 14,
                 borderRadius: 14,
-                background: 'rgba(249, 115, 22, 0.14)',
+                background: 'var(--accent-soft)',
                 border: '1px solid var(--vsr-saffron)',
                 display: 'grid',
                 gap: 8,
@@ -1099,7 +1099,7 @@ export const TrackPage: React.FC<{ initialRiderMode?: boolean }> = ({ initialRid
               <div key={stage} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                 <CheckCircle2
                   size={20}
-                  color={completed ? 'var(--status-success)' : 'rgba(148, 163, 184, 0.45)'}
+                  color={completed ? 'var(--status-success)' : 'var(--glass-border)'}
                   style={{ flexShrink: 0, marginTop: 2 }}
                 />
                 <div>

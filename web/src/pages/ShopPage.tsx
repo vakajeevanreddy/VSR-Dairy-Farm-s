@@ -111,7 +111,7 @@ export const ShopPage: React.FC = () => {
                   padding: '6px 14px',
                   borderRadius: 999,
                   background: active ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                  color: active ? '#ffffff' : 'var(--text-primary)',
+                  color: active ? 'var(--on-accent)' : 'var(--text-primary)',
                   borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                 }}
               >
@@ -130,7 +130,7 @@ export const ShopPage: React.FC = () => {
               padding: '6px 14px',
               borderRadius: 999,
               background: inStockOnly ? 'var(--status-success)' : 'var(--chip-bg)',
-              color: inStockOnly ? '#08101e' : 'var(--text-primary)',
+              color: inStockOnly ? 'var(--on-success)' : 'var(--text-primary)',
               borderColor: inStockOnly ? 'var(--status-success)' : 'var(--glass-border)',
             }}
           >
@@ -146,12 +146,12 @@ export const ShopPage: React.FC = () => {
               minHeight: 38,
               padding: '6px 14px',
               borderRadius: 999,
-              background: wishlistOnly ? '#ff5a5f' : 'var(--chip-bg)',
-              color: wishlistOnly ? '#ffffff' : 'var(--text-primary)',
-              borderColor: wishlistOnly ? '#ff5a5f' : 'var(--glass-border)',
+              background: wishlistOnly ? 'var(--status-wishlist)' : 'var(--chip-bg)',
+              color: wishlistOnly ? '#111111' : 'var(--text-primary)',
+              borderColor: wishlistOnly ? 'var(--status-wishlist)' : 'var(--glass-border)',
             }}
           >
-            <Heart size={14} fill={wishlistOnly ? '#fff' : 'none'} /> Wishlist ({wishlistIds.length})
+            <Heart size={14} fill={wishlistOnly ? 'currentColor' : 'none'} /> Wishlist ({wishlistIds.length})
           </button>
         </div>
       </div>

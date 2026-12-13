@@ -305,7 +305,7 @@ export const AdminDashboardPage: React.FC = () => {
                 borderRadius: 999,
                 fontSize: '0.84rem',
                 background: active ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                color: active ? '#fff' : 'var(--text-primary)',
+                color: active ? 'var(--on-accent)' : 'var(--text-primary)',
                 borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
               }}
             >
@@ -334,7 +334,7 @@ export const AdminDashboardPage: React.FC = () => {
                       width={barW}
                       height={barH}
                       rx={8}
-                      fill={d.revenue > 0 ? 'var(--vsr-saffron)' : 'rgba(148, 163, 184, 0.25)'}
+                      fill={d.revenue > 0 ? 'var(--vsr-saffron)' : 'var(--glass-border)'}
                     />
                     <text x={x + barW / 2} y={y - 6} textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontWeight="700">
                       ₹{d.revenue}
@@ -465,7 +465,7 @@ export const AdminDashboardPage: React.FC = () => {
                   borderRadius: 999,
                   fontSize: '0.8rem',
                   background: orderStatusFilter === st ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                  color: orderStatusFilter === st ? '#fff' : 'var(--text-primary)',
+                  color: orderStatusFilter === st ? 'var(--on-accent)' : 'var(--text-primary)',
                 }}
               >
                 {st}

@@ -352,7 +352,7 @@ export const HomePage: React.FC = () => {
               aspectRatio: '16 / 10',
               width: '100%',
               overflow: 'hidden',
-              background: '#08101e',
+              background: 'var(--bg-top)',
             }}
             onMouseEnter={() => setIsCarouselHovered(true)}
             onMouseLeave={() => setIsCarouselHovered(false)}
@@ -410,7 +410,7 @@ export const HomePage: React.FC = () => {
                 position: 'absolute',
                 inset: 0,
                 background:
-                  'linear-gradient(180deg, rgba(8,16,30,0.18) 0%, rgba(8,16,30,0.04) 45%, rgba(8,16,30,0.78) 100%)',
+                  'linear-gradient(180deg, rgba(12,22,18,0.18) 0%, rgba(12,22,18,0.04) 45%, rgba(12,22,18,0.8) 100%)',
                 zIndex: 3,
                 pointerEvents: 'none',
               }}
@@ -432,11 +432,11 @@ export const HomePage: React.FC = () => {
                 style={{
                   padding: '5px 10px',
                   borderRadius: 999,
-                  background: 'rgba(8, 16, 30, 0.78)',
-                  color: '#ffffff',
+                  background: 'var(--photo-scrim-bg)',
+                  color: 'var(--photo-scrim-text)',
                   fontSize: '0.74rem',
                   fontWeight: 700,
-                  border: '1px solid rgba(255,255,255,0.22)',
+                  border: '1px solid var(--photo-scrim-border)',
                 }}
               >
                 {slideIndex + 1} / {VSR_FARM_GALLERY.length}
@@ -450,9 +450,9 @@ export const HomePage: React.FC = () => {
                   minWidth: 36,
                   minHeight: 36,
                   borderRadius: '50%',
-                  border: '1px solid rgba(255,255,255,0.26)',
-                  background: 'rgba(8, 16, 30, 0.78)',
-                  color: '#ffffff',
+                  border: '1px solid var(--photo-scrim-border)',
+                  background: 'var(--photo-scrim-bg)',
+                  color: 'var(--photo-scrim-text)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -482,16 +482,16 @@ export const HomePage: React.FC = () => {
                 style={{
                   padding: '9px 13px',
                   borderRadius: 14,
-                  background: 'rgba(8, 16, 30, 0.84)',
-                  color: '#ffffff',
-                  border: '1px solid rgba(45, 212, 191, 0.45)',
+                  background: 'rgba(12, 22, 18, 0.88)',
+                  color: 'var(--photo-scrim-text)',
+                  border: '1px solid var(--glass-border-gold)',
                   maxWidth: 'calc(100% - 110px)',
                 }}
               >
-                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#ff8a2b' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--vsr-gold)' }}>
                   {currentSlide.title}
                 </div>
-                <div style={{ fontSize: '0.76rem', color: '#e2e8f0', marginTop: 2 }}>
+                <div style={{ fontSize: '0.76rem', color: 'var(--photo-scrim-muted)', marginTop: 2 }}>
                   {currentSlide.caption}
                 </div>
               </div>
@@ -505,9 +505,9 @@ export const HomePage: React.FC = () => {
                     minWidth: 40,
                     minHeight: 40,
                     borderRadius: '50%',
-                    border: '1px solid rgba(255,255,255,0.28)',
-                    background: 'rgba(8, 16, 30, 0.82)',
-                    color: '#ffffff',
+                    border: '1px solid var(--photo-scrim-border)',
+                    background: 'var(--photo-scrim-bg)',
+                    color: 'var(--photo-scrim-text)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -524,9 +524,9 @@ export const HomePage: React.FC = () => {
                     minWidth: 40,
                     minHeight: 40,
                     borderRadius: '50%',
-                    border: '1px solid rgba(255,255,255,0.28)',
-                    background: 'rgba(8, 16, 30, 0.82)',
-                    color: '#ffffff',
+                    border: '1px solid var(--photo-scrim-border)',
+                    background: 'var(--photo-scrim-bg)',
+                    color: 'var(--photo-scrim-text)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -551,8 +551,8 @@ export const HomePage: React.FC = () => {
                 gap: 6,
                 padding: '6px 9px',
                 borderRadius: 999,
-                background: 'rgba(8, 16, 30, 0.72)',
-                border: '1px solid rgba(255,255,255,0.18)',
+                background: 'var(--photo-scrim-bg)',
+                border: '1px solid var(--photo-scrim-border)',
               }}
             >
               {VSR_FARM_GALLERY.map((slide, idx) => {
@@ -571,7 +571,7 @@ export const HomePage: React.FC = () => {
                       padding: 0,
                       border: 0,
                       borderRadius: 999,
-                      background: isActive ? '#ff8a2b' : 'rgba(255,255,255,0.45)',
+                      background: isActive ? 'var(--vsr-gold)' : 'rgba(234,230,216,0.45)',
                       cursor: 'pointer',
                       transition: 'width 0.25s ease, background-color 0.25s ease',
                     }}
@@ -591,7 +591,7 @@ export const HomePage: React.FC = () => {
                   left: 0,
                   right: 0,
                   height: 3,
-                  background: 'linear-gradient(90deg, #2dd4bf, #ff8a2b)',
+                  background: 'linear-gradient(90deg, var(--vsr-teal), var(--vsr-gold))',
                   zIndex: 5,
                 }}
               />
@@ -621,10 +621,10 @@ export const HomePage: React.FC = () => {
                   minHeight: 54,
                   borderRadius: 12,
                   border: isActive
-                    ? '1.5px solid #ff8a2b'
+                    ? '1.5px solid var(--vsr-saffron)'
                     : '1px solid var(--glass-border)',
                   background: isActive
-                    ? 'rgba(255, 138, 43, 0.14)'
+                    ? 'var(--accent-soft)'
                     : 'var(--chip-bg)',
                   color: 'var(--text-primary)',
                   cursor: 'pointer',
@@ -992,7 +992,7 @@ export const HomePage: React.FC = () => {
                 width: 48,
                 height: 48,
                 borderRadius: '50%',
-                background: '#fff',
+                background: 'var(--vsr-parchment)',
                 border: '1.5px solid var(--vsr-saffron)',
               }}
             />

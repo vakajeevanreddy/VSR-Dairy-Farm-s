@@ -80,7 +80,7 @@ export const Navbar: React.FC = () => {
                 width: 46,
                 height: 46,
                 borderRadius: '50%',
-                background: '#ffffff',
+                background: 'var(--vsr-parchment)',
                 border: '2px solid var(--vsr-saffron)',
                 padding: 2,
                 flexShrink: 0,
@@ -150,27 +150,31 @@ export const Navbar: React.FC = () => {
                     fontSize: '0.85rem',
                     fontWeight: 700,
                     textDecoration: 'none',
-                    color: isActive ? '#ffffff' : 'var(--text-primary)',
+                    color: isActive ? 'var(--on-accent)' : 'var(--text-primary)',
                     background: isActive ? 'var(--vsr-saffron)' : 'transparent',
                     transition: 'all 0.2s ease',
                   })}
                 >
-                  <Icon size={15} />
-                  <span>{item.label}</span>
-                  {item.badge && item.badge > 0 ? (
-                    <span
-                      style={{
-                        background: 'var(--vsr-deep-teal)',
-                        color: '#ffffff',
-                        borderRadius: 999,
-                        padding: '1px 6px',
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                      }}
-                    >
-                      {item.badge}
-                    </span>
-                  ) : null}
+                  {({ isActive }) => (
+                    <>
+                      <Icon size={15} />
+                      <span>{item.label}</span>
+                      {item.badge && item.badge > 0 ? (
+                        <span
+                          style={{
+                            background: isActive ? 'var(--on-accent)' : 'var(--vsr-saffron)',
+                            color: isActive ? 'var(--vsr-saffron)' : 'var(--on-accent)',
+                            borderRadius: 999,
+                            padding: '1px 6px',
+                            fontSize: '0.72rem',
+                            fontWeight: 800,
+                          }}
+                        >
+                          {item.badge}
+                        </span>
+                      ) : null}
+                    </>
+                  )}
                 </NavLink>
               );
             })}
@@ -197,7 +201,7 @@ export const Navbar: React.FC = () => {
                 <span
                   style={{
                     background: 'var(--vsr-saffron)',
-                    color: '#fff',
+                    color: 'var(--on-accent)',
                     borderRadius: 999,
                     padding: '1px 7px',
                     fontSize: '0.72rem',
@@ -236,8 +240,8 @@ export const Navbar: React.FC = () => {
                 padding: '6px 12px',
                 borderRadius: 999,
                 fontSize: '0.82rem',
-                background: session.isVerified ? 'rgba(45, 212, 191, 0.18)' : 'var(--chip-bg)',
-                borderColor: session.isVerified ? 'var(--status-success)' : 'var(--vsr-saffron)',
+                background: session.isVerified ? 'var(--success-soft)' : 'var(--chip-bg)',
+                borderColor: session.isVerified ? 'var(--status-success)' : 'var(--glass-border-gold)',
                 color: session.isVerified ? 'var(--status-success)' : 'var(--text-primary)',
               }}
             >
@@ -295,7 +299,7 @@ export const Navbar: React.FC = () => {
                     top: -2,
                     right: 2,
                     background: 'var(--vsr-saffron)',
-                    color: '#fff',
+                    color: 'var(--on-accent)',
                     borderRadius: 999,
                     fontSize: '0.65rem',
                     fontWeight: 800,

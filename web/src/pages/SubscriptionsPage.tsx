@@ -158,7 +158,7 @@ export const SubscriptionsPage: React.FC = () => {
                     style={{
                       justifyContent: 'flex-start',
                       padding: '8px 10px',
-                      background: active ? 'rgba(249, 115, 22, 0.16)' : 'var(--chip-bg)',
+                      background: active ? 'var(--accent-soft)' : 'var(--chip-bg)',
                       borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                       color: 'var(--text-primary)',
                     }}
@@ -201,7 +201,7 @@ export const SubscriptionsPage: React.FC = () => {
                           padding: '6px 10px',
                           fontSize: '0.84rem',
                           background: active ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                          color: active ? '#fff' : 'var(--text-primary)',
+                          color: active ? 'var(--on-accent)' : 'var(--text-primary)',
                           borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                         }}
                       >
@@ -255,7 +255,7 @@ export const SubscriptionsPage: React.FC = () => {
                       alignItems: 'flex-start',
                       gap: 2,
                       padding: '8px 12px',
-                      background: active ? 'rgba(249, 115, 22, 0.16)' : 'var(--chip-bg)',
+                      background: active ? 'var(--accent-soft)' : 'var(--chip-bg)',
                       borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                       color: 'var(--text-primary)',
                     }}
@@ -284,7 +284,7 @@ export const SubscriptionsPage: React.FC = () => {
                     padding: '6px 10px',
                     fontSize: '0.82rem',
                     background: slot === 'MORNING' ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                    color: slot === 'MORNING' ? '#fff' : 'var(--text-primary)',
+                    color: slot === 'MORNING' ? 'var(--on-accent)' : 'var(--text-primary)',
                     borderColor: slot === 'MORNING' ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                   }}
                 >
@@ -299,7 +299,7 @@ export const SubscriptionsPage: React.FC = () => {
                     padding: '6px 10px',
                     fontSize: '0.82rem',
                     background: slot === 'EVENING' ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                    color: slot === 'EVENING' ? '#fff' : 'var(--text-primary)',
+                    color: slot === 'EVENING' ? 'var(--on-accent)' : 'var(--text-primary)',
                     borderColor: slot === 'EVENING' ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                   }}
                 >

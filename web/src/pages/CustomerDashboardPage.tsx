@@ -212,7 +212,7 @@ export const CustomerDashboardPage: React.FC = () => {
                 borderRadius: 999,
                 fontSize: '0.84rem',
                 background: active ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                color: active ? '#fff' : 'var(--text-primary)',
+                color: active ? 'var(--on-accent)' : 'var(--text-primary)',
                 borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
               }}
             >
@@ -423,7 +423,7 @@ export const CustomerDashboardPage: React.FC = () => {
                     fontSize: '0.8rem',
                     borderRadius: 999,
                     background: addrLabel === lbl ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                    color: addrLabel === lbl ? '#fff' : 'var(--text-primary)',
+                    color: addrLabel === lbl ? 'var(--on-accent)' : 'var(--text-primary)',
                   }}
                 >
                   {lbl}

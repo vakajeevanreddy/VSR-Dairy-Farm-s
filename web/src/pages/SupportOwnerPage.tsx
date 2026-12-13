@@ -211,7 +211,7 @@ export const SupportOwnerPage: React.FC = () => {
                     fontSize: '0.8rem',
                     borderRadius: 999,
                     background: active ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
-                    color: active ? '#fff' : 'var(--text-primary)',
+                    color: active ? 'var(--on-accent)' : 'var(--text-primary)',
                     borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
                   }}
                 >
