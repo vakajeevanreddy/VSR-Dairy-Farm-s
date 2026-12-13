@@ -306,9 +306,9 @@ export const HomePage: React.FC = () => {
               <span
                 className="vsr-pill"
                 style={{
-                  background: 'var(--vsr-citrus)',
-                  borderColor: 'rgba(21, 59, 80, 0.22)',
-                  color: '#153b50',
+                  background: 'var(--vsr-pistachio)',
+                  borderColor: 'rgba(11, 32, 43, 0.22)',
+                  color: '#0b202b',
                 }}
               >
                 <ShieldCheck size={14} /> VSR Dairy {VSR_CONSTANTS.HERITAGE}
@@ -317,7 +317,7 @@ export const HomePage: React.FC = () => {
                 className="vsr-pill"
                 style={{
                   background: 'var(--gold-soft)',
-                  borderColor: 'var(--vsr-butter)',
+                  borderColor: 'var(--vsr-champagne)',
                   color: 'var(--text-primary)',
                 }}
               >
@@ -329,8 +329,8 @@ export const HomePage: React.FC = () => {
               Pure Buffalo Milk, Paneer, Ghee &amp; Curd in{' '}
               <span
                 style={{
-                  color: '#153b50',
-                  background: 'var(--vsr-citrus)',
+                  color: '#0b202b',
+                  background: 'var(--vsr-pistachio)',
                   padding: '0 10px',
                   borderRadius: 10,
                   display: 'inline-block',
@@ -434,7 +434,7 @@ export const HomePage: React.FC = () => {
                 position: 'absolute',
                 inset: 0,
                 background:
-                  'linear-gradient(180deg, rgba(21,59,80,0.22) 0%, rgba(21,59,80,0.04) 45%, rgba(21,59,80,0.86) 100%)',
+                  'linear-gradient(180deg, rgba(11,32,43,0.22) 0%, rgba(11,32,43,0.04) 45%, rgba(11,32,43,0.88) 100%)',
                 zIndex: 3,
                 pointerEvents: 'none',
               }}
@@ -506,13 +506,13 @@ export const HomePage: React.FC = () => {
                 style={{
                   padding: '9px 13px',
                   borderRadius: 14,
-                  background: 'rgba(21, 59, 80, 0.90)',
+                  background: 'rgba(11, 32, 43, 0.90)',
                   color: 'var(--photo-scrim-text)',
                   border: '1px solid var(--glass-border-gold)',
                   maxWidth: 'calc(100% - 110px)',
                 }}
               >
-                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--vsr-butter)' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--vsr-champagne)' }}>
                   {currentSlide.title}
                 </div>
                 <div style={{ fontSize: '0.76rem', color: 'var(--photo-scrim-muted)', marginTop: 2 }}>
@@ -595,7 +595,7 @@ export const HomePage: React.FC = () => {
                       padding: 0,
                       border: 0,
                       borderRadius: 999,
-                      background: isActive ? 'var(--vsr-citrus)' : 'rgba(255,249,239,0.52)',
+                      background: isActive ? 'var(--vsr-pistachio)' : 'rgba(248, 247, 240, 0.5)',
                       cursor: 'pointer',
                       transition: 'width 0.25s ease, background-color 0.25s ease',
                     }}
@@ -615,7 +615,7 @@ export const HomePage: React.FC = () => {
                   left: 0,
                   right: 0,
                   height: 3,
-                  background: 'linear-gradient(90deg, var(--vsr-citrus), var(--vsr-butter))',
+                  background: 'linear-gradient(90deg, var(--vsr-pistachio), var(--vsr-champagne))',
                   zIndex: 5,
                 }}
               />

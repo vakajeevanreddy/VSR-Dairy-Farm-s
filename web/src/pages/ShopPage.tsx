@@ -146,9 +146,9 @@ export const ShopPage: React.FC = () => {
               minHeight: 38,
               padding: '6px 14px',
               borderRadius: 999,
-              background: wishlistOnly ? 'var(--vsr-butter)' : 'var(--chip-bg)',
-              color: wishlistOnly ? '#153b50' : 'var(--text-primary)',
-              borderColor: wishlistOnly ? 'var(--vsr-butter)' : 'var(--glass-border)',
+              background: wishlistOnly ? 'var(--status-wishlist)' : 'var(--chip-bg)',
+              color: wishlistOnly ? 'var(--on-accent)' : 'var(--text-primary)',
+              borderColor: wishlistOnly ? 'var(--status-wishlist)' : 'var(--glass-border)',
             }}
           >
             <Heart size={14} fill={wishlistOnly ? 'currentColor' : 'none'} /> Wishlist ({wishlistIds.length})

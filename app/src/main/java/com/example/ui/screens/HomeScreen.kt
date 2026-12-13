@@ -579,7 +579,7 @@ private fun AnimatedFarmHeroCard(
     Canvas(modifier = Modifier.fillMaxSize()) {
       val w = size.width
       val h = size.height
-      val particleColor = if (isDark) Color(0x99D6E8A5) else Color(0x99FFF9EF)
+      val particleColor = if (isDark) Color(0x99D8F09B) else Color(0x99F8F7F0)
       for (i in 0 until 8) {
         val xRatio = ((i * 0.13f + 0.08f) + 0.04f * particlePhase) % 1f
         val yRatio = ((i * 0.17f + 0.12f) - 0.06f * particlePhase).coerceIn(0.05f, 0.9f)
@@ -605,7 +605,7 @@ private fun AnimatedFarmHeroCard(
           modifier = Modifier
             .size(50.dp)
             .clip(CircleShape)
-            .background(Color(0xFFFFF9EF))
+            .background(Color(0xFFF8F7F0))
             .border(2.dp, VsrAmberGold, CircleShape)
             .padding(1.5.dp),
           contentAlignment = Alignment.Center,
@@ -619,7 +619,7 @@ private fun AnimatedFarmHeroCard(
         }
         Surface(
           shape = RoundedCornerShape(99.dp),
-          color = Color(0xE8153B50),
+          color = Color(0xEA17485B),
           border = BorderStroke(1.2.dp, VsrAmberGold.copy(alpha = 0.85f)),
         ) {
           Text(
@@ -628,7 +628,7 @@ private fun AnimatedFarmHeroCard(
               fontWeight = FontWeight.Bold,
               fontStyle = FontStyle.Italic,
             ),
-            color = Color(0xFFFFF9EF),
+            color = Color(0xFFF8F7F0),
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
           )
         }
@@ -638,7 +638,7 @@ private fun AnimatedFarmHeroCard(
           verticalAlignment = Alignment.CenterVertically,
           modifier = Modifier
             .clip(RoundedCornerShape(99.dp))
-            .background(Color(0xD0153B50))
+            .background(Color(0xD80B202B))
             .padding(horizontal = 8.dp, vertical = 6.dp),
         ) {
           farmSlides.indices.forEach { idx ->
@@ -647,7 +647,7 @@ private fun AnimatedFarmHeroCard(
               modifier = Modifier
                 .size(width = if (selected) 16.dp else 6.dp, height = 6.dp)
                 .clip(CircleShape)
-                .background(if (selected) Color(0xFFD6E8A5) else Color(0xFFFFF9EF).copy(alpha = 0.5f)),
+                .background(if (selected) Color(0xFFD8F09B) else Color(0xFFF8F7F0).copy(alpha = 0.5f)),
             )
           }
         }
@@ -658,18 +658,18 @@ private fun AnimatedFarmHeroCard(
           text = "Freshness Born on Our Farm",
           style = MaterialTheme.typography.headlineLarge.copy(
             fontWeight = FontWeight.Bold,
-            shadow = Shadow(color = Color(0xFF0B1D28).copy(alpha = 0.8f), offset = Offset(0f, 2f), blurRadius = 6f),
+            shadow = Shadow(color = Color(0xFF0B202B).copy(alpha = 0.85f), offset = Offset(0f, 2f), blurRadius = 6f),
           ),
-          color = Color(0xFFFFF9EF),
+          color = Color(0xFFF8F7F0),
         )
         Text(
           text = "Buffalo milk, paneer, pure ghee & fresh curd delivered near Sai Baba Temple, Kavali.",
           style = MaterialTheme.typography.bodyMedium.copy(
             fontWeight = FontWeight.SemiBold,
             fontStyle = FontStyle.Italic,
-            shadow = Shadow(color = Color(0xFF0B1D28).copy(alpha = 0.85f), offset = Offset(0f, 1.5f), blurRadius = 4f),
+            shadow = Shadow(color = Color(0xFF0B202B).copy(alpha = 0.85f), offset = Offset(0f, 1.5f), blurRadius = 4f),
           ),
-          color = Color(0xFFEAF3F4),
+          color = Color(0xFFA9D3DC),
         )
         Spacer(modifier = Modifier.height(2.dp))
         FlowRow(
@@ -680,8 +680,8 @@ private fun AnimatedFarmHeroCard(
             onClick = onShopClick,
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-              containerColor = Color(0xFFD6E8A5),
-              contentColor = Color(0xFF153B50),
+              containerColor = Color(0xFFD8F09B),
+              contentColor = Color(0xFF0B202B),
             ),
             modifier = Modifier
               .minimumInteractiveComponentSize()
@@ -695,10 +695,10 @@ private fun AnimatedFarmHeroCard(
           OutlinedButton(
             onClick = onExploreFarmClick,
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.5.dp, Color(0xFFFFF9EF)),
+            border = BorderStroke(1.5.dp, Color(0xFFF8F7F0)),
             colors = ButtonDefaults.outlinedButtonColors(
-              containerColor = Color(0x99153B50),
-              contentColor = Color(0xFFFFF9EF),
+              containerColor = Color(0xB317485B),
+              contentColor = Color(0xFFF8F7F0),
             ),
             modifier = Modifier
               .minimumInteractiveComponentSize()

@@ -74,8 +74,8 @@ data class OtpUiState(
 data class VsrUiState(
   val activeTab: AppTab = AppTab.HOME,
   val homeScrollTarget: HomeSectionTarget? = null,
-  val themeMode: ThemeMode = ThemeMode.DAY,
-  val isDarkTheme: Boolean = false,
+  val themeMode: ThemeMode = ThemeMode.NIGHT,
+  val isDarkTheme: Boolean = true,
   val products: List<DairyProductEntity> = emptyList(),
   val selectedCategory: String = "All",
   val searchQuery: String = "",

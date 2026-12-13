@@ -65,12 +65,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               borderRadius: 999,
               fontSize: '0.74rem',
               fontWeight: 800,
-              color: !inStock ? '#fff9ef' : isLowStock ? '#153b50' : '#fff9ef',
+              color: !inStock ? '#f8f7f0' : isLowStock ? '#0b202b' : '#f8f7f0',
               background: !inStock
                 ? 'rgba(148, 36, 30, 0.92)'
                 : isLowStock
-                ? 'rgba(233, 185, 104, 0.96)'
-                : 'rgba(21, 59, 80, 0.90)',
+                ? 'rgba(213, 183, 124, 0.96)'
+                : 'rgba(11, 32, 43, 0.90)',
               border: '1px solid var(--photo-scrim-border)',
             }}
           >
@@ -183,9 +183,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                 padding: '7px 8px',
                 fontSize: '0.82rem',
                 borderRadius: 12,
-                background: active ? 'var(--vsr-citrus)' : 'var(--chip-bg)',
-                color: active ? '#153b50' : 'var(--text-primary)',
-                borderColor: active ? 'var(--vsr-arctic)' : 'var(--glass-border)',
+                background: active ? 'var(--vsr-saffron)' : 'var(--chip-bg)',
+                color: active ? 'var(--on-accent)' : 'var(--text-primary)',
+                borderColor: active ? 'var(--vsr-saffron)' : 'var(--glass-border)',
               }}
             >
               {vLabel} • ₹{vPrice}

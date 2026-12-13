@@ -498,11 +498,11 @@ fun ProductShowcaseCard(
       Surface(
         shape = RoundedCornerShape(99.dp),
         color = if (product.isAvailable && product.stockQty > 0) {
-          Color(0xEB153B50)
+          Color(0xEB0B202B)
         } else {
           Color(0xEBB3261E)
         },
-        border = BorderStroke(1.dp, Color(0xFFFFF9EF).copy(alpha = 0.65f)),
+        border = BorderStroke(1.dp, Color(0xFFA9D3DC).copy(alpha = 0.45f)),
         modifier = Modifier
           .align(Alignment.TopStart)
           .padding(10.dp),
@@ -514,7 +514,7 @@ fun ProductShowcaseCard(
             "Sold Out"
           },
           style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-          color = Color(0xFFFFF9EF),
+          color = Color(0xFFF8F7F0),
           modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
         )
       }

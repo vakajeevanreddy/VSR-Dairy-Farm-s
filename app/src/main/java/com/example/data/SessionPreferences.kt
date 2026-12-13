@@ -26,7 +26,7 @@ data class CustomerSession(
 class SessionPreferences(private val context: Context) {
 
   private object Keys {
-    val THEME_MODE = stringPreferencesKey("theme_mode")
+    val THEME_MODE = stringPreferencesKey("theme_mode_v3")
     val VERIFIED = booleanPreferencesKey("customer_verified")
     val PHONE = stringPreferencesKey("customer_phone")
     val NAME = stringPreferencesKey("customer_name")
@@ -38,8 +38,8 @@ class SessionPreferences(private val context: Context) {
 
   val themeModeFlow: Flow<ThemeMode> =
     context.vsrDataStore.data.map { prefs ->
-      val raw = prefs[Keys.THEME_MODE] ?: ThemeMode.DAY.name
-      ThemeMode.entries.firstOrNull { it.name == raw } ?: ThemeMode.DAY
+      val raw = prefs[Keys.THEME_MODE] ?: ThemeMode.NIGHT.name
+      ThemeMode.entries.firstOrNull { it.name == raw } ?: ThemeMode.NIGHT
     }
 
   val customerSessionFlow: Flow<CustomerSession> =

@@ -23,8 +23,8 @@ export const UpiQrCode: React.FC<UpiQrCodeProps> = ({ amountInr, orderNumber, si
       margin: 2,
       errorCorrectionLevel: 'M',
       color: {
-        dark: '#153B50',
-        light: '#FFFFFF',
+        dark: '#0B202B',
+        light: '#F8F7F0',
       },
     })
       .then((url) => {
@@ -46,11 +46,11 @@ export const UpiQrCode: React.FC<UpiQrCodeProps> = ({ amountInr, orderNumber, si
         gap: 6,
         padding: 12,
         borderRadius: 16,
-        background: '#ffffff',
-        color: '#153b50',
-        border: '1px solid rgba(21, 59, 80, 0.18)',
+        background: '#f8f7f0',
+        color: '#0b202b',
+        border: '1px solid rgba(23, 72, 91, 0.22)',
         width: 'fit-content',
-        boxShadow: '0 8px 24px rgba(21, 59, 80, 0.14)',
+        boxShadow: '0 8px 24px rgba(11, 32, 43, 0.24)',
       }}
     >
       <div
@@ -62,7 +62,7 @@ export const UpiQrCode: React.FC<UpiQrCodeProps> = ({ amountInr, orderNumber, si
           fontWeight: 800,
           letterSpacing: '0.03em',
           textTransform: 'uppercase',
-          color: '#153b50',
+          color: '#17485b',
         }}
       >
         <QrCode size={13} /> Scan &amp; Pay ₹{amountInr}
@@ -89,10 +89,10 @@ export const UpiQrCode: React.FC<UpiQrCodeProps> = ({ amountInr, orderNumber, si
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: '#eaf3f4',
+            background: '#e9f3f5',
             borderRadius: 8,
             fontSize: '0.76rem',
-            color: '#456677',
+            color: '#17485b',
             textAlign: 'center',
             padding: 10,
           }}
@@ -100,10 +100,10 @@ export const UpiQrCode: React.FC<UpiQrCodeProps> = ({ amountInr, orderNumber, si
           {failed ? `Pay directly to ${VSR_CONSTANTS.UPI_ID}` : 'Generating QR...'}
         </div>
       )}
-      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#153b50', textAlign: 'center' }}>
+      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0b202b', textAlign: 'center' }}>
         {VSR_CONSTANTS.UPI_ID}
       </div>
-      <div style={{ fontSize: '0.67rem', color: '#456677', textAlign: 'center' }}>
+      <div style={{ fontSize: '0.67rem', color: '#17485b', textAlign: 'center' }}>
         GPay • PhonePe • Paytm • BHIM
       </div>
     </div>

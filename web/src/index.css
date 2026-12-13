@@ -2,100 +2,105 @@
   --vsr-font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --vsr-font-serif: 'Playfair Display', Georgia, serif;
 
-  /* Organic Brand Palette — Arctic Blue + Milk White + Ice Blue + Soft Citrus + Butter */
-  --vsr-arctic: #153b50;
-  --vsr-arctic-hover: #1d4e69;
-  --vsr-milk: #fff9ef;
-  --vsr-ice: #eaf3f4;
-  --vsr-citrus: #d6e8a5;
-  --vsr-citrus-bright: #e3f0be;
-  --vsr-butter: #e9b968;
-  --vsr-butter-deep: #8d5c0d;
-  --vsr-saffron: var(--vsr-arctic);
-  --vsr-saffron-bright: var(--vsr-arctic-hover);
-  --vsr-gold: var(--vsr-butter);
-  --vsr-gold-bright: #f0ca86;
-  --vsr-rose: var(--vsr-citrus);
-  --vsr-rose-bright: var(--vsr-citrus-bright);
-  --vsr-teal: #216e39;
-  --vsr-mint: var(--vsr-citrus);
-  --vsr-deep-teal: var(--vsr-arctic);
-  --vsr-emerald: #216e39;
+  /* Modern Coastal Luxury × Fresh Dairy Palette */
+  --vsr-midnight: #0b202b;
+  --vsr-ocean-teal: #17485b;
+  --vsr-ocean-surface: #123443;
+  --vsr-ocean-chip: #1e596f;
+  --vsr-pistachio: #d8f09b;
+  --vsr-pistachio-bright: #e3f5b5;
+  --vsr-porcelain: #f8f7f0;
+  --vsr-glacier: #a9d3dc;
+  --vsr-champagne: #d5b77c;
+  --vsr-champagne-deep: #85662b;
+  --vsr-saffron: var(--vsr-pistachio);
+  --vsr-saffron-bright: var(--vsr-pistachio-bright);
+  --vsr-gold: var(--vsr-champagne);
+  --vsr-gold-bright: #e4cca0;
+  --vsr-citrus: var(--vsr-pistachio);
+  --vsr-butter: var(--vsr-champagne);
+  --vsr-arctic: var(--vsr-midnight);
+  --vsr-teal: var(--vsr-ocean-teal);
+  --vsr-mint: var(--vsr-pistachio);
+  --vsr-deep-teal: var(--vsr-ocean-teal);
+  --vsr-emerald: #1f6d42;
   --vsr-whatsapp: #156a3f;
-  --vsr-parchment: #fff9ef;
-  --vsr-on-gold: #153b50;
+  --vsr-parchment: var(--vsr-porcelain);
+  --vsr-on-gold: var(--vsr-midnight);
 }
 
-/* Day Mode (Default — Milk White #FFF9EF Background, Ice Blue #EAF3F4 Secondary, Deep Arctic Blue #153B50 Primary, Soft Citrus #D6E8A5 Accent, Butter #E9B968 Highlight) */
+/* Night Mode (Default — Midnight Ocean #0B202B, Ocean Teal Hero/Nav #17485B, Fresh Pistachio #D8F09B, Milk Porcelain #F8F7F0, Glacier Blue #A9D3DC, Champagne Gold #D5B77C) */
+html.theme-night {
+  --bg-top: #0b202b;
+  --bg-mid: #0e2937;
+  --bg-bottom: #0b202b;
+  --glass-fill: rgba(18, 52, 67, 0.95);
+  --glass-fill-strong: #17485b;
+  --glass-border: rgba(169, 211, 220, 0.22);
+  --glass-border-gold: rgba(213, 183, 124, 0.56);
+  --glass-highlight: rgba(248, 247, 240, 0.07);
+  --glass-shadow: rgba(11, 32, 43, 0);
+  --backdrop-scrim: rgba(11, 32, 43, 0.84);
+  --chip-bg: #1e596f;
+  --input-bg: #0e2836;
+  --text-primary: #f8f7f0;
+  --text-muted: #a9d3dc;
+  --accent-primary: #d5b77c;
+  --accent-secondary: #a9d3dc;
+  --accent-soft: rgba(216, 240, 155, 0.16);
+  --gold-soft: rgba(213, 183, 124, 0.16);
+  --glacier-soft: rgba(169, 211, 220, 0.15);
+  --on-accent: #0b202b;
+  --vsr-saffron: #d8f09b;
+  --vsr-saffron-bright: #e3f5b5;
+  --status-success: #d8f09b;
+  --on-success: #0b202b;
+  --success-soft: rgba(216, 240, 155, 0.16);
+  --status-error: #ff9e96;
+  --error-soft: rgba(255, 158, 150, 0.15);
+  --status-wishlist: #d5b77c;
+  --photo-scrim-bg: rgba(11, 32, 43, 0.88);
+  --photo-scrim-text: #f8f7f0;
+  --photo-scrim-muted: #a9d3dc;
+  --photo-scrim-border: rgba(169, 211, 220, 0.3);
+  color-scheme: dark;
+}
+
+/* Day Mode (Milk Porcelain #F8F7F0 Light Surfaces, Ocean Teal #17485B Primary/Nav, Midnight Ocean #0B202B Text, Fresh Pistachio #D8F09B, Glacier Blue #A9D3DC, Champagne Gold #D5B77C) */
 html.theme-day {
-  --bg-top: #fff9ef;
-  --bg-mid: #fdf5e7;
-  --bg-bottom: #f5eee0;
-  --glass-fill: rgba(255, 253, 249, 0.94);
-  --glass-fill-strong: #eaf3f4;
-  --glass-border: rgba(21, 59, 80, 0.14);
-  --glass-border-gold: rgba(233, 185, 104, 0.65);
+  --bg-top: #f8f7f0;
+  --bg-mid: #f2f5f3;
+  --bg-bottom: #e9f1f2;
+  --glass-fill: rgba(248, 247, 240, 0.94);
+  --glass-fill-strong: #ffffff;
+  --glass-border: rgba(23, 72, 91, 0.15);
+  --glass-border-gold: rgba(213, 183, 124, 0.65);
   --glass-highlight: rgba(255, 255, 255, 0.95);
-  --glass-shadow: rgba(21, 59, 80, 0.08);
-  --backdrop-scrim: rgba(21, 59, 80, 0.54);
-  --chip-bg: #eaf3f4;
+  --glass-shadow: rgba(11, 32, 43, 0.08);
+  --backdrop-scrim: rgba(11, 32, 43, 0.56);
+  --chip-bg: #e7f2f4;
   --input-bg: #ffffff;
-  --text-primary: #153b50;
-  --text-muted: #456677;
-  --accent-primary: #153b50;
-  --accent-secondary: #8d5c0d;
-  --accent-soft: rgba(214, 232, 165, 0.56);
-  --gold-soft: rgba(233, 185, 104, 0.28);
-  --on-accent: #fff9ef;
-  --vsr-saffron: #153b50;
-  --vsr-saffron-bright: #1d4e69;
+  --text-primary: #0b202b;
+  --text-muted: #39606f;
+  --accent-primary: #17485b;
+  --accent-secondary: #85662b;
+  --accent-soft: rgba(216, 240, 155, 0.52);
+  --gold-soft: rgba(213, 183, 124, 0.24);
+  --glacier-soft: rgba(169, 211, 220, 0.35);
+  --on-accent: #f8f7f0;
+  --vsr-saffron: #17485b;
+  --vsr-saffron-bright: #1e5b73;
   --status-success: #1f6d42;
-  --on-success: #fff9ef;
-  --success-soft: rgba(214, 232, 165, 0.55);
+  --on-success: #f8f7f0;
+  --success-soft: rgba(216, 240, 155, 0.55);
   --status-error: #b3261e;
   --error-soft: rgba(179, 38, 30, 0.1);
-  --status-wishlist: #c77b10;
-  --photo-scrim-bg: rgba(21, 59, 80, 0.88);
-  --photo-scrim-text: #fff9ef;
-  --photo-scrim-muted: #eaf3f4;
-  --photo-scrim-border: rgba(234, 243, 244, 0.35);
+  --status-wishlist: #85662b;
+  --photo-scrim-bg: rgba(11, 32, 43, 0.88);
+  --photo-scrim-text: #f8f7f0;
+  --photo-scrim-muted: #a9d3dc;
+  --photo-scrim-border: rgba(169, 211, 220, 0.32);
   color-scheme: light;
-}
-
-/* Night Mode (Arctic Night Canvas #0B1D28 + Deep Arctic Blue Cards #153B50 + Milk White #FFF9EF Text + Soft Citrus #D6E8A5 Buttons + Butter #E9B968 Highlights) */
-html.theme-night {
-  --bg-top: #0b1d28;
-  --bg-mid: #0f2735;
-  --bg-bottom: #0b1d28;
-  --glass-fill: rgba(21, 59, 80, 0.95);
-  --glass-fill-strong: #1b4860;
-  --glass-border: rgba(234, 243, 244, 0.16);
-  --glass-border-gold: rgba(233, 185, 104, 0.52);
-  --glass-highlight: rgba(255, 249, 239, 0.08);
-  --glass-shadow: rgba(11, 29, 40, 0);
-  --backdrop-scrim: rgba(11, 29, 40, 0.82);
-  --chip-bg: #20526d;
-  --input-bg: #0f2836;
-  --text-primary: #fff9ef;
-  --text-muted: #c2dce0;
-  --accent-primary: #e9b968;
-  --accent-secondary: #d6e8a5;
-  --accent-soft: rgba(214, 232, 165, 0.18);
-  --gold-soft: rgba(233, 185, 104, 0.18);
-  --on-accent: #153b50;
-  --vsr-saffron: #d6e8a5;
-  --vsr-saffron-bright: #e3f0be;
-  --status-success: #d6e8a5;
-  --on-success: #153b50;
-  --success-soft: rgba(214, 232, 165, 0.16);
-  --status-error: #ff9c94;
-  --error-soft: rgba(255, 156, 148, 0.15);
-  --status-wishlist: #e9b968;
-  --photo-scrim-bg: rgba(11, 29, 40, 0.88);
-  --photo-scrim-text: #fff9ef;
-  --photo-scrim-muted: #eaf3f4;
-  --photo-scrim-border: rgba(234, 243, 244, 0.26);
-  color-scheme: dark;
 }
 
 *,
@@ -148,16 +153,16 @@ textarea:focus-visible,
   height: 9px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(21, 59, 80, 0.08);
+  background: rgba(23, 72, 91, 0.22);
 }
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--vsr-arctic), var(--vsr-butter));
+  background: linear-gradient(180deg, var(--vsr-pistachio), var(--vsr-glacier));
   border-radius: 99px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--vsr-arctic-hover), var(--vsr-citrus));
+  background: linear-gradient(180deg, var(--vsr-pistachio-bright), var(--vsr-champagne));
 }
 
 .vsr-app-shell {
@@ -167,7 +172,7 @@ textarea:focus-visible,
   flex-direction: column;
 }
 
-/* Soft Ice Blue + Soft Citrus + Warm Butter organic ambient halos */
+/* Coastal Luxury Ambient Halos (Ocean Teal + Fresh Pistachio + Glacier Blue) */
 .vsr-orb-layer {
   position: fixed;
   inset: 0;
@@ -179,13 +184,13 @@ textarea:focus-visible,
 .vsr-orb {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(92px);
-  opacity: 0.42;
+  filter: blur(94px);
+  opacity: 0.32;
   animation: orbDrift 18s ease-in-out infinite alternate;
 }
 
 html.theme-night .vsr-orb {
-  opacity: 0.24;
+  opacity: 0.22;
 }
 
 .vsr-orb-1 {
@@ -193,7 +198,7 @@ html.theme-night .vsr-orb {
   height: 440px;
   top: -110px;
   left: -90px;
-  background: radial-gradient(circle, rgba(182, 222, 226, 0.65), transparent 70%);
+  background: radial-gradient(circle, rgba(23, 72, 91, 0.65), transparent 70%);
 }
 
 .vsr-orb-2 {
@@ -201,7 +206,7 @@ html.theme-night .vsr-orb {
   height: 390px;
   top: 34%;
   right: -100px;
-  background: radial-gradient(circle, rgba(214, 232, 165, 0.6), transparent 70%);
+  background: radial-gradient(circle, rgba(169, 211, 220, 0.42), transparent 70%);
   animation-delay: -6s;
 }
 
@@ -210,7 +215,7 @@ html.theme-night .vsr-orb {
   height: 350px;
   bottom: -90px;
   left: 25%;
-  background: radial-gradient(circle, rgba(233, 185, 104, 0.36), transparent 70%);
+  background: radial-gradient(circle, rgba(216, 240, 155, 0.3), transparent 70%);
   animation-delay: -11s;
 }
 
@@ -232,7 +237,7 @@ html.theme-night .vsr-orb {
   padding: 16px 16px 104px;
 }
 
-/* Crisp organic Milk White & Ice Blue surfaces */
+/* Depth via lighter Ocean Teal surfaces & crisp Glacier/Champagne borders */
 .vsr-glass-card {
   background: var(--glass-fill);
   backdrop-filter: blur(14px);
@@ -310,8 +315,8 @@ html.theme-night .vsr-glass-card {
 
 .vsr-btn-whatsapp {
   background: var(--vsr-whatsapp);
-  color: #fff9ef;
-  border-color: rgba(234, 243, 244, 0.3);
+  color: #f8f7f0;
+  border-color: rgba(169, 211, 220, 0.34);
 }
 
 .vsr-btn-whatsapp:hover:not(:disabled) {
@@ -433,9 +438,9 @@ html.theme-night .vsr-glass-card {
   border-radius: 12px;
   background: linear-gradient(
     90deg,
-    rgba(234, 243, 244, 0.45) 25%,
-    rgba(214, 232, 165, 0.48) 50%,
-    rgba(233, 185, 104, 0.3) 75%
+    rgba(23, 72, 91, 0.28) 25%,
+    rgba(169, 211, 220, 0.22) 50%,
+    rgba(216, 240, 155, 0.16) 75%
   );
   background-size: 220% 100%;
   animation: vsrShimmer 1.4s ease-in-out infinite;
