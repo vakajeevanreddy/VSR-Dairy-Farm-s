@@ -84,10 +84,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.DairyProductEntity
@@ -108,6 +111,44 @@ import com.example.ui.theme.VsrGoldAccent
 import com.example.ui.theme.WhatsAppGreen
 import com.example.util.ExternalIntents
 import kotlinx.coroutines.launch
+
+@Composable
+private fun LtrCharRevealText(
+  text: String,
+  color: Color,
+  style: androidx.compose.ui.text.TextStyle,
+  stepDelayMs: Long = 22L,
+  initialDelayMs: Long = 60L,
+  modifier: Modifier = Modifier,
+) {
+  var revealedCount by remember(text) { mutableIntStateOf(0) }
+  LaunchedEffect(text) {
+    revealedCount = 0
+    if (initialDelayMs > 0L) delay(initialDelayMs)
+    for (i in 1..text.length) {
+      revealedCount = i
+      delay(stepDelayMs)
+    }
+  }
+  val annotated = remember(text, revealedCount, color) {
+    val split = revealedCount.coerceIn(0, text.length)
+    buildAnnotatedString {
+      withStyle(SpanStyle(color = color)) {
+        append(text.substring(0, split))
+      }
+      if (split < text.length) {
+        withStyle(SpanStyle(color = Color.Transparent)) {
+          append(text.substring(split))
+        }
+      }
+    }
+  }
+  Text(
+    text = annotated,
+    style = style,
+    modifier = modifier,
+  )
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -617,28 +658,23 @@ private fun AnimatedFarmHeroCard(
             modifier = Modifier.fillMaxSize().clip(CircleShape),
           )
         }
-        Surface(
-          shape = RoundedCornerShape(99.dp),
-          color = Color(0xEA17485B),
-          border = BorderStroke(1.2.dp, VsrAmberGold.copy(alpha = 0.85f)),
-        ) {
-          Text(
-            text = "${VsrConstants.HERITAGE} • Kavali",
-            style = MaterialTheme.typography.labelMedium.copy(
-              fontWeight = FontWeight.Bold,
-              fontStyle = FontStyle.Italic,
-            ),
-            color = Color(0xFFF8F7F0),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-          )
-        }
+        Text(
+          text = "${VsrConstants.HERITAGE} • Kavali",
+          style = MaterialTheme.typography.labelMedium.copy(
+            fontWeight = FontWeight.Bold,
+            fontStyle = FontStyle.Italic,
+            shadow = Shadow(color = Color(0xFF0B202B).copy(alpha = 0.9f), offset = Offset(0f, 1.5f), blurRadius = 5f),
+          ),
+          color = Color(0xFFD8F09B),
+          modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+        )
         Spacer(modifier = Modifier.weight(1f))
         Row(
           horizontalArrangement = Arrangement.spacedBy(5.dp),
           verticalAlignment = Alignment.CenterVertically,
           modifier = Modifier
             .clip(RoundedCornerShape(99.dp))
-            .background(Color(0xD80B202B))
+            .background(Color(0x880B202B))
             .padding(horizontal = 8.dp, vertical = 6.dp),
         ) {
           farmSlides.indices.forEach { idx ->
@@ -654,15 +690,17 @@ private fun AnimatedFarmHeroCard(
       }
 
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
+        LtrCharRevealText(
           text = "Freshness Born on Our Farm",
           style = MaterialTheme.typography.headlineLarge.copy(
             fontWeight = FontWeight.Bold,
             shadow = Shadow(color = Color(0xFF0B202B).copy(alpha = 0.85f), offset = Offset(0f, 2f), blurRadius = 6f),
           ),
           color = Color(0xFFF8F7F0),
+          stepDelayMs = 20L,
+          initialDelayMs = 60L,
         )
-        Text(
+        LtrCharRevealText(
           text = "Buffalo milk, paneer, pure ghee & fresh curd delivered near Sai Baba Temple, Kavali.",
           style = MaterialTheme.typography.bodyMedium.copy(
             fontWeight = FontWeight.SemiBold,
@@ -670,6 +708,8 @@ private fun AnimatedFarmHeroCard(
             shadow = Shadow(color = Color(0xFF0B202B).copy(alpha = 0.85f), offset = Offset(0f, 1.5f), blurRadius = 4f),
           ),
           color = Color(0xFFA9D3DC),
+          stepDelayMs = 10L,
+          initialDelayMs = 220L,
         )
         Spacer(modifier = Modifier.height(2.dp))
         FlowRow(

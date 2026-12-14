@@ -40,6 +40,58 @@ import {
   openWhatsAppSupport,
 } from '../utils/externalLinks';
 
+interface AnimatedCharTextProps {
+  text: string;
+  baseDelayMs?: number;
+  stepMs?: number;
+  style?: React.CSSProperties;
+}
+
+const AnimatedCharText: React.FC<AnimatedCharTextProps> = ({
+  text,
+  baseDelayMs = 0,
+  stepMs = 18,
+  style,
+}) => {
+  const segments = React.useMemo(() => {
+    let offset = 0;
+    return text.split(/(\s+)/).map((token) => {
+      const isSpace = /^\s+$/.test(token);
+      const start = offset;
+      const chars = isSpace ? [] : Array.from(token);
+      offset += isSpace ? token.length : chars.length;
+      return { token, isSpace, start, chars };
+    });
+  }, [text]);
+
+  return (
+    <span aria-label={text} style={style}>
+      {segments.map((seg, segIdx) => {
+        if (seg.isSpace) {
+          return <React.Fragment key={`sp-${segIdx}`}>{seg.token}</React.Fragment>;
+        }
+        return (
+          <span
+            key={`wd-${segIdx}`}
+            aria-hidden="true"
+            style={{ display: 'inline-block', whiteSpace: 'nowrap' }}
+          >
+            {seg.chars.map((ch, charIdx) => (
+              <span
+                key={`ch-${segIdx}-${charIdx}`}
+                className="vsr-char-ltr"
+                style={{ animationDelay: `${baseDelayMs + (seg.start + charIdx) * stepMs}ms` }}
+              >
+                {ch}
+              </span>
+            ))}
+          </span>
+        );
+      })}
+    </span>
+  );
+};
+
 export const HomePage: React.FC = () => {
   const { products, isBootstrapping, setCheckoutPinCode, setCheckoutLocality } = useStore();
   const [pinInput, setPinInput] = useState('524201');
@@ -295,409 +347,433 @@ export const HomePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Hero Banner */}
+      {/* Full-Card Sliding Farm Photo Hero Banner with L-to-R Character Animation */}
       <section
-        className="vsr-glass-card vsr-glass-card-strong vsr-fade-up"
-        style={{ padding: 0, overflow: 'hidden', position: 'relative' }}
+        className="vsr-glass-card vsr-fade-up vsr-hero-fullcard"
+        style={{
+          padding: 0,
+          overflow: 'hidden',
+          position: 'relative',
+          background: 'transparent',
+          borderColor: 'var(--glass-border-gold)',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+        }}
+        onMouseEnter={() => setIsCarouselHovered(true)}
+        onMouseLeave={() => setIsCarouselHovered(false)}
+        aria-roledescription="carousel"
+        aria-label="VSR Dairy Farms natural buffalo & farm photo gallery"
       >
-        <div className="vsr-grid-2" style={{ gap: 0, alignItems: 'stretch' }}>
-          <div style={{ padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span
-                className="vsr-pill"
+        {/* Full-Card Sliding HD Photo Track */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            overflow: 'hidden',
+            zIndex: 0,
+          }}
+        >
+          <div
+            onTransitionEnd={() => {
+              if (trackPosRef.current === 0) {
+                snapTrackTo(totalSlides);
+              }
+            }}
+            style={{
+              display: 'flex',
+              width: `${trackCount * 100}%`,
+              height: '100%',
+              transform: `translate3d(-${(trackPos * 100) / trackCount}%, 0, 0)`,
+              transition: transitionEnabled
+                ? 'transform 0.78s cubic-bezier(0.22, 1, 0.36, 1)'
+                : 'none',
+              willChange: 'transform',
+            }}
+          >
+            {trackSlides.map((slide, slotIdx) => (
+              <div
+                key={`${slide.id}-slot-${slotIdx}`}
                 style={{
-                  background: 'var(--vsr-pistachio)',
-                  borderColor: 'rgba(11, 32, 43, 0.22)',
-                  color: '#0b202b',
+                  width: `${100 / trackCount}%`,
+                  height: '100%',
+                  flexShrink: 0,
                 }}
               >
-                <ShieldCheck size={14} /> VSR Dairy {VSR_CONSTANTS.HERITAGE}
+                <img
+                  src={slide.src}
+                  alt={slotIdx === 0 ? '' : slide.alt}
+                  fetchPriority={slotIdx === totalSlides ? 'high' : 'auto'}
+                  decoding="sync"
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    display: 'block',
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* Transparent Photo Scrim for Effortless Text Legibility Across Entire Card */}
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background:
+                'linear-gradient(98deg, rgba(11,32,43,0.82) 0%, rgba(11,32,43,0.56) 46%, rgba(11,32,43,0.16) 100%), linear-gradient(180deg, rgba(11,32,43,0.28) 0%, rgba(11,32,43,0.10) 48%, rgba(11,32,43,0.78) 100%)',
+              pointerEvents: 'none',
+            }}
+          />
+        </div>
+
+        {/* Top Bar: Slide Dots + Counter & Play/Pause Controls */}
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 3,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            padding: '16px 22px 0',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div
+            role="tablist"
+            aria-label="Farm gallery slides"
+            style={{
+              display: 'inline-flex',
+              gap: 6,
+              padding: '6px 10px',
+              borderRadius: 999,
+              background: 'rgba(11, 32, 43, 0.45)',
+              backdropFilter: 'blur(8px)',
+              border: '1px solid rgba(248, 247, 240, 0.24)',
+            }}
+          >
+            {VSR_FARM_GALLERY.map((slide, idx) => {
+              const isActive = idx === slideIndex;
+              return (
+                <button
+                  key={slide.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={`Show ${slide.title}`}
+                  onClick={() => goToLogicalSlide(idx)}
+                  style={{
+                    width: isActive ? 22 : 8,
+                    height: 8,
+                    padding: 0,
+                    border: 0,
+                    borderRadius: 999,
+                    background: isActive ? 'var(--vsr-pistachio)' : 'rgba(248, 247, 240, 0.55)',
+                    cursor: 'pointer',
+                    transition: 'width 0.25s ease, background-color 0.25s ease',
+                  }}
+                />
+              );
+            })}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span
+              style={{
+                padding: '5px 11px',
+                borderRadius: 999,
+                background: 'rgba(11, 32, 43, 0.48)',
+                backdropFilter: 'blur(8px)',
+                color: '#f8f7f0',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                border: '1px solid rgba(248, 247, 240, 0.26)',
+              }}
+            >
+              {slideIndex + 1} / {VSR_FARM_GALLERY.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsCarouselPaused((p) => !p)}
+              aria-label={isCarouselPaused ? 'Resume automatic photo slide' : 'Pause automatic photo slide'}
+              title={isCarouselPaused ? 'Resume auto-slide (5s)' : 'Pause auto-slide'}
+              style={{
+                minWidth: 38,
+                minHeight: 38,
+                borderRadius: '50%',
+                border: '1px solid rgba(248, 247, 240, 0.28)',
+                background: 'rgba(11, 32, 43, 0.48)',
+                backdropFilter: 'blur(8px)',
+                color: '#f8f7f0',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              {isCarouselPaused ? <Play size={14} /> : <Pause size={14} />}
+            </button>
+          </div>
+        </div>
+
+        {/* Center/Bottom Overlay: Hero Text Animated Left-to-Right Character-by-Character Directly Over Photo */}
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 3,
+            padding: '24px 24px 26px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            gap: 20,
+          }}
+        >
+          <div
+            style={{
+              flex: '1 1 540px',
+              maxWidth: 660,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              background: 'transparent',
+            }}
+          >
+            {/* Transparent Heritage & Location Labels (No Solid Background) */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: '0.84rem',
+                  fontWeight: 800,
+                  color: '#d8f09b',
+                  textShadow: '0 2px 10px rgba(11, 32, 43, 0.9)',
+                }}
+              >
+                <ShieldCheck size={15} />
+                <AnimatedCharText text={`VSR Dairy ${VSR_CONSTANTS.HERITAGE}`} baseDelayMs={20} stepMs={14} />
               </span>
               <span
-                className="vsr-pill"
                 style={{
-                  background: 'var(--gold-soft)',
-                  borderColor: 'var(--vsr-champagne)',
-                  color: 'var(--text-primary)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  color: '#d5b77c',
+                  textShadow: '0 2px 10px rgba(11, 32, 43, 0.9)',
                 }}
               >
-                <MapPin size={14} /> {VSR_CONSTANTS.LANDMARK}
+                <MapPin size={15} />
+                <AnimatedCharText text={VSR_CONSTANTS.LANDMARK} baseDelayMs={180} stepMs={14} />
               </span>
             </div>
 
-            <h1 style={{ margin: 0, fontSize: 'clamp(1.75rem, 3.6vw, 2.65rem)', fontWeight: 800, lineHeight: 1.12 }}>
-              Pure Buffalo Milk, Paneer, Ghee &amp; Curd in{' '}
-              <span
-                style={{
-                  color: '#0b202b',
-                  background: 'var(--vsr-pistachio)',
-                  padding: '0 10px',
-                  borderRadius: 10,
-                  display: 'inline-block',
-                }}
-              >
-                Kavali
-              </span>
+            <h1
+              style={{
+                margin: 0,
+                fontSize: 'clamp(1.85rem, 3.8vw, 2.8rem)',
+                fontWeight: 800,
+                lineHeight: 1.12,
+                color: '#f8f7f0',
+                textShadow: '0 2px 16px rgba(11, 32, 43, 0.92)',
+              }}
+            >
+              <AnimatedCharText
+                text="Pure Buffalo Milk, Paneer, Ghee & Curd in "
+                baseDelayMs={90}
+                stepMs={16}
+              />
+              <AnimatedCharText
+                text="Kavali"
+                baseDelayMs={780}
+                stepMs={22}
+                style={{ color: '#d8f09b', textDecoration: 'underline', textDecorationColor: 'rgba(213, 183, 124, 0.8)', textUnderlineOffset: '5px' }}
+              />
             </h1>
 
-            <p className="vsr-serif-italic" style={{ margin: 0, fontSize: '1.08rem', color: 'var(--text-muted)' }}>
-              “{VSR_CONSTANTS.TAGLINE}” — crafted daily under the supervision of{' '}
-              <strong style={{ color: 'var(--text-primary)' }}>{VSR_CONSTANTS.OWNER_NAME}</strong>.
+            <p
+              className="vsr-serif-italic"
+              style={{
+                margin: 0,
+                fontSize: '1.08rem',
+                color: '#e5f2f5',
+                textShadow: '0 2px 12px rgba(11, 32, 43, 0.92)',
+              }}
+            >
+              <AnimatedCharText
+                text={`“${VSR_CONSTANTS.TAGLINE}” — crafted daily under the supervision of `}
+                baseDelayMs={280}
+                stepMs={10}
+              />
+              <strong style={{ color: '#d5b77c' }}>
+                <AnimatedCharText text={`${VSR_CONSTANTS.OWNER_NAME}.`} baseDelayMs={860} stepMs={16} />
+              </strong>
             </p>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
-              <Link to="/shop" className="vsr-btn vsr-btn-primary">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
+              <Link
+                to="/shop"
+                className="vsr-btn vsr-btn-primary"
+                style={{
+                  background: '#d8f09b',
+                  color: '#0b202b',
+                  borderColor: 'rgba(248, 247, 240, 0.35)',
+                }}
+              >
                 Shop Fresh Dairy <ArrowRight size={17} />
               </Link>
-              <Link to="/subscriptions" className="vsr-btn vsr-btn-secondary">
+              <Link
+                to="/subscriptions"
+                className="vsr-btn"
+                style={{
+                  background: 'rgba(11, 32, 43, 0.32)',
+                  backdropFilter: 'blur(8px)',
+                  color: '#f8f7f0',
+                  borderColor: 'rgba(248, 247, 240, 0.42)',
+                }}
+              >
                 <CalendarCheck size={16} /> Daily Milk Plans
               </Link>
-              <Link to="/track" className="vsr-btn vsr-btn-secondary">
+              <Link
+                to="/track"
+                className="vsr-btn"
+                style={{
+                  background: 'rgba(11, 32, 43, 0.32)',
+                  backdropFilter: 'blur(8px)',
+                  color: '#f8f7f0',
+                  borderColor: 'rgba(248, 247, 240, 0.42)',
+                }}
+              >
                 Track Order / Rider Mode
               </Link>
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 6, fontSize: '0.85rem' }}>
-              <span>
-                <Droplets size={15} style={{ verticalAlign: 'middle', color: 'var(--accent-secondary)' }} />{' '}
-                <strong>No Added Water or Preservatives</strong>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 16,
+                marginTop: 2,
+                fontSize: '0.86rem',
+                color: '#f8f7f0',
+                textShadow: '0 2px 10px rgba(11, 32, 43, 0.92)',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Droplets size={15} color="#a9d3dc" />
+                <strong>
+                  <AnimatedCharText text="No Added Water or Preservatives" baseDelayMs={420} stepMs={11} />
+                </strong>
               </span>
-              <span>
-                <Snowflake size={15} style={{ verticalAlign: 'middle', color: 'var(--status-success)' }} />{' '}
-                <strong>Chilled Rapidly to 4°C</strong>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Snowflake size={15} color="#d8f09b" />
+                <strong>
+                  <AnimatedCharText text="Chilled Rapidly to 4°C" baseDelayMs={640} stepMs={12} />
+                </strong>
               </span>
             </div>
           </div>
 
+          {/* Slide Caption & Prev/Next Arrows on Bottom Right */}
           <div
             style={{
-              position: 'relative',
-              minHeight: 330,
-              aspectRatio: '16 / 10',
-              width: '100%',
-              overflow: 'hidden',
-              background: 'var(--bg-top)',
+              flex: '0 1 320px',
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'flex-end',
+              gap: 10,
+              marginLeft: 'auto',
             }}
-            onMouseEnter={() => setIsCarouselHovered(true)}
-            onMouseLeave={() => setIsCarouselHovered(false)}
-            aria-roledescription="carousel"
-            aria-label="VSR Dairy Farms natural buffalo & farm photo gallery"
           >
-            {/* Permanently mounted 6-slot horizontal track gliding cleanly left-to-right */}
             <div
-              onTransitionEnd={() => {
-                if (trackPosRef.current === 0) {
-                  snapTrackTo(totalSlides);
-                }
-              }}
+              key={`slide-caption-${slideTick}`}
               style={{
-                display: 'flex',
-                width: `${trackCount * 100}%`,
-                height: '100%',
-                transform: `translate3d(-${(trackPos * 100) / trackCount}%, 0, 0)`,
-                transition: transitionEnabled
-                  ? 'transform 0.78s cubic-bezier(0.22, 1, 0.36, 1)'
-                  : 'none',
-                willChange: 'transform',
+                padding: '10px 14px',
+                borderRadius: 14,
+                background: 'rgba(11, 32, 43, 0.56)',
+                backdropFilter: 'blur(10px)',
+                border: '1px solid rgba(213, 183, 124, 0.48)',
+                textAlign: 'left',
               }}
             >
-              {trackSlides.map((slide, slotIdx) => (
-                <div
-                  key={`${slide.id}-slot-${slotIdx}`}
-                  style={{
-                    width: `${100 / trackCount}%`,
-                    height: '100%',
-                    flexShrink: 0,
-                  }}
-                >
-                  <img
-                    src={slide.src}
-                    alt={slotIdx === 0 ? '' : slide.alt}
-                    aria-hidden={slotIdx === 0 ? 'true' : undefined}
-                    fetchPriority={slotIdx === totalSlides ? 'high' : 'auto'}
-                    decoding="sync"
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover',
-                      display: 'block',
-                    }}
-                  />
-                </div>
-              ))}
+              <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#d5b77c' }}>
+                <AnimatedCharText text={currentSlide.title} baseDelayMs={40} stepMs={16} />
+              </div>
+              <div style={{ fontSize: '0.76rem', color: '#e5f2f5', marginTop: 2 }}>
+                <AnimatedCharText text={currentSlide.caption} baseDelayMs={180} stepMs={10} />
+              </div>
             </div>
 
-            {/* Subtle legibility gradient */}
-            <div
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                inset: 0,
-                background:
-                  'linear-gradient(180deg, rgba(11,32,43,0.22) 0%, rgba(11,32,43,0.04) 45%, rgba(11,32,43,0.88) 100%)',
-                zIndex: 3,
-                pointerEvents: 'none',
-              }}
-            />
-
-            {/* Top-right slide counter & pause/play toggle */}
-            <div
-              style={{
-                position: 'absolute',
-                top: 12,
-                right: 12,
-                zIndex: 4,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <span
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: 999,
-                  background: 'var(--photo-scrim-bg)',
-                  color: 'var(--photo-scrim-text)',
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
-                  border: '1px solid var(--photo-scrim-border)',
-                }}
-              >
-                {slideIndex + 1} / {VSR_FARM_GALLERY.length}
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
               <button
                 type="button"
-                onClick={() => setIsCarouselPaused((p) => !p)}
-                aria-label={isCarouselPaused ? 'Resume automatic photo slide' : 'Pause automatic photo slide'}
-                title={isCarouselPaused ? 'Resume auto-slide (5s)' : 'Pause auto-slide'}
+                onClick={goPrev}
+                aria-label="Previous dairy farm photo"
                 style={{
-                  minWidth: 36,
-                  minHeight: 36,
+                  minWidth: 42,
+                  minHeight: 42,
                   borderRadius: '50%',
-                  border: '1px solid var(--photo-scrim-border)',
-                  background: 'var(--photo-scrim-bg)',
-                  color: 'var(--photo-scrim-text)',
+                  border: '1px solid rgba(248, 247, 240, 0.34)',
+                  background: 'rgba(11, 32, 43, 0.52)',
+                  backdropFilter: 'blur(8px)',
+                  color: '#f8f7f0',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
                 }}
               >
-                {isCarouselPaused ? <Play size={14} /> : <Pause size={14} />}
+                <ChevronLeft size={18} />
               </button>
-            </div>
-
-            {/* Bottom scene caption + navigation dots + prev/next arrows */}
-            <div
-              style={{
-                position: 'absolute',
-                left: 14,
-                right: 14,
-                bottom: 14,
-                zIndex: 4,
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'space-between',
-                gap: 10,
-                flexWrap: 'wrap',
-              }}
-            >
-              <div
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next dairy farm photo"
                 style={{
-                  padding: '9px 13px',
-                  borderRadius: 14,
-                  background: 'rgba(11, 32, 43, 0.90)',
-                  color: 'var(--photo-scrim-text)',
-                  border: '1px solid var(--glass-border-gold)',
-                  maxWidth: 'calc(100% - 110px)',
+                  minWidth: 42,
+                  minHeight: 42,
+                  borderRadius: '50%',
+                  border: '1px solid rgba(248, 247, 240, 0.34)',
+                  background: 'rgba(11, 32, 43, 0.52)',
+                  backdropFilter: 'blur(8px)',
+                  color: '#f8f7f0',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
                 }}
               >
-                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--vsr-champagne)' }}>
-                  {currentSlide.title}
-                </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--photo-scrim-muted)', marginTop: 2 }}>
-                  {currentSlide.caption}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <button
-                  type="button"
-                  onClick={goPrev}
-                  aria-label="Previous dairy farm photo"
-                  style={{
-                    minWidth: 40,
-                    minHeight: 40,
-                    borderRadius: '50%',
-                    border: '1px solid var(--photo-scrim-border)',
-                    background: 'var(--photo-scrim-bg)',
-                    color: 'var(--photo-scrim-text)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <ChevronLeft size={18} />
-                </button>
-                <button
-                  type="button"
-                  onClick={goNext}
-                  aria-label="Next dairy farm photo"
-                  style={{
-                    minWidth: 40,
-                    minHeight: 40,
-                    borderRadius: '50%',
-                    border: '1px solid var(--photo-scrim-border)',
-                    background: 'var(--photo-scrim-bg)',
-                    color: 'var(--photo-scrim-text)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <ChevronRight size={18} />
-                </button>
-              </div>
+                <ChevronRight size={18} />
+              </button>
             </div>
-
-            {/* Slide dots + 5-second progress bar */}
-            <div
-              role="tablist"
-              aria-label="Farm gallery slides"
-              style={{
-                position: 'absolute',
-                top: 14,
-                left: 14,
-                zIndex: 4,
-                display: 'flex',
-                gap: 6,
-                padding: '6px 9px',
-                borderRadius: 999,
-                background: 'var(--photo-scrim-bg)',
-                border: '1px solid var(--photo-scrim-border)',
-              }}
-            >
-              {VSR_FARM_GALLERY.map((slide, idx) => {
-                const isActive = idx === slideIndex;
-                return (
-                  <button
-                    key={slide.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`Show ${slide.title}`}
-                    onClick={() => goToLogicalSlide(idx)}
-                    style={{
-                      width: isActive ? 22 : 8,
-                      height: 8,
-                      padding: 0,
-                      border: 0,
-                      borderRadius: 999,
-                      background: isActive ? 'var(--vsr-pistachio)' : 'rgba(248, 247, 240, 0.5)',
-                      cursor: 'pointer',
-                      transition: 'width 0.25s ease, background-color 0.25s ease',
-                    }}
-                  />
-                );
-              })}
-            </div>
-
-            {!isCarouselHovered && !isCarouselPaused && (
-              <div
-                key={`timer-${slideTick}`}
-                className="vsr-carousel-timer-fill"
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  height: 3,
-                  background: 'linear-gradient(90deg, var(--vsr-pistachio), var(--vsr-champagne))',
-                  zIndex: 5,
-                }}
-              />
-            )}
           </div>
         </div>
 
-        {/* 5-Photo HD Farm & Buffalo Thumbnail Selector Strip */}
-        <div
-          className="vsr-farm-thumb-strip"
-          aria-label="VSR Dairy Farms natural buffalo gallery thumbnails"
-        >
-          {VSR_FARM_GALLERY.map((slide, idx) => {
-            const isActive = idx === slideIndex;
-            return (
-              <button
-                key={`thumb-${slide.id}`}
-                type="button"
-                className="vsr-farm-thumb-btn"
-                onClick={() => goToLogicalSlide(idx)}
-                aria-current={isActive ? 'true' : undefined}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 9,
-                  padding: 6,
-                  minHeight: 54,
-                  borderRadius: 12,
-                  border: isActive
-                    ? '1.5px solid var(--vsr-saffron)'
-                    : '1px solid var(--glass-border)',
-                  background: isActive
-                    ? 'var(--accent-soft)'
-                    : 'var(--chip-bg)',
-                  color: 'var(--text-primary)',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  transition: 'border-color 0.2s ease, background-color 0.2s ease',
-                }}
-              >
-                <img
-                  src={slide.src}
-                  alt={slide.title}
-                  decoding="sync"
-                  style={{
-                    width: 56,
-                    height: 40,
-                    objectFit: 'cover',
-                    borderRadius: 8,
-                    flexShrink: 0,
-                    display: 'block',
-                  }}
-                />
-                <span style={{ minWidth: 0 }}>
-                  <span
-                    style={{
-                      display: 'block',
-                      fontSize: '0.74rem',
-                      fontWeight: 800,
-                      color: isActive ? 'var(--accent-primary)' : 'var(--text-primary)',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {slide.title}
-                  </span>
-                  <span
-                    style={{
-                      display: 'block',
-                      fontSize: '0.68rem',
-                      color: 'var(--text-muted)',
-                      marginTop: 1,
-                    }}
-                  >
-                    Photo {idx + 1} / {totalSlides}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {/* 5-second Auto-Slide Progress Bar */}
+        {!isCarouselHovered && !isCarouselPaused && (
+          <div
+            key={`timer-${slideTick}`}
+            className="vsr-carousel-timer-fill"
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              height: 3,
+              background: 'linear-gradient(90deg, var(--vsr-pistachio), var(--vsr-champagne))',
+              zIndex: 5,
+            }}
+          />
+        )}
       </section>
 
       {/* Featured Dairy Products */}
